@@ -6,7 +6,7 @@ import random
 import re
 from core.logutil import log
 
-S = None
+ctx = None
 
 
 
@@ -16,7 +16,7 @@ NAME_B = NAME_A.replace('g.', 'g2.').replace('a.', 'a2.')
 
 
 def cars():
-    return S.q("select c.id, coalesce(c.name,'Tesla') as name, c.model, c.trim_badging as trim, c.marketing_name, c.exterior_color as color, c.efficiency, c.vin, c.wheel_type from cars c order by c.display_priority, c.id")
+    return ctx.q("select c.id, coalesce(c.name,'Tesla') as name, c.model, c.trim_badging as trim, c.marketing_name, c.exterior_color as color, c.efficiency, c.vin, c.wheel_type from cars c order by c.display_priority, c.id")
 
 
 DRIVE_SQL = f"""select d.id, d.start_date, d.end_date, d.distance, d.duration_min, d.speed_max, d.power_max, d.start_km, d.end_km,
@@ -44,12 +44,12 @@ def list_filters(a, kind):
     tag = str(a.get('tag') or '').strip()
     ids = None
     if tag:
-        ids = S.TAGS.ids(kind, tag) if S.TAGS else []
+        ids = ctx.TAGS.ids(kind, tag) if ctx.TAGS else []
     return _dtparam(a.get('from')), _dtparam(a.get('to')), ids
 
 
 def drives(car, limit, offset, lo=None, hi=None, ids=None):
-    sql, par = S.DRIVE_SQL, [car]
+    sql, par = ctx.DRIVE_SQL, [car]
     if lo:
         sql += ' and d.start_date >= %s'
         par.append(lo)
@@ -59,15 +59,15 @@ def drives(car, limit, offset, lo=None, hi=None, ids=None):
     if ids is not None:
         sql += ' and d.id = any(%s)'
         par.append(list(ids))
-    return S.q(sql + " order by d.start_date desc limit %s offset %s", tuple(par) + (limit, offset))
+    return ctx.q(sql + " order by d.start_date desc limit %s offset %s", tuple(par) + (limit, offset))
 
 
 def drives_by_ids(car, ids):
-    return S.q(S.DRIVE_SQL + " and d.id = any(%s) order by d.start_date", (car, list(ids)))
+    return ctx.q(ctx.DRIVE_SQL + " and d.id = any(%s) order by d.start_date", (car, list(ids)))
 
 
 def drive_points(did):
-    rows = S.q("select date, latitude, longitude, speed, power, battery_level, elevation from positions where drive_id=%s order by date", (did,))
+    rows = ctx.q("select date, latitude, longitude, speed, power, battery_level, elevation from positions where drive_id=%s order by date", (did,))
     step = max(1, len(rows) // 500)
     pick = rows[::step] + ([rows[-1]] if rows and (len(rows) - 1) % step else [])         # mereu si ultimul punct (destinatia)
     return [[r['date'], r['latitude'], r['longitude'], r['speed'], r['power'], r['battery_level'], r['elevation']] for r in pick]
@@ -79,31 +79,31 @@ RC_CACHE = {}        # (id, senzor, pret) -> cost real; incarcarile terminate nu
 def real_cost(row, allow_fetch=True):
     """Cost real estimat al unei incarcari AC de acasa: energia importata din retea (istoric HA) x tarif. None daca nu se aplica / nu e in cache si nu se mai poate interoga."""
     try:
-        price = float(S.cget('price_grid', 'PRICE_GRID', '') or 0) or float(row.get('tariff') or 0)
+        price = float(ctx.cget('price_grid', 'PRICE_GRID', '') or 0) or float(row.get('tariff') or 0)
     except (TypeError, ValueError):
         price = float(row.get('tariff') or 0)
     if not price or row.get('dc') or (row.get('power_max') or 0) > 25 or not row.get('end_date') or not re.search(r'acas|home', row.get('name') or '', re.I):
         return None, False
-    k = (row['id'], S.HA['grid'], price)
-    if k in S.RC_CACHE:
-        return S.RC_CACHE[k], False
+    k = (row['id'], ctx.HA['grid'], price)
+    if k in ctx.RC_CACHE:
+        return ctx.RC_CACHE[k], False
     if not allow_fetch:
         return None, False
-    t0, t1 = S._dtp(row['start_date']), S._dtp(row['end_date'])
+    t0, t1 = ctx._dtp(row['start_date']), ctx._dtp(row['end_date'])
     a, b = t0.replace(tzinfo=dt.timezone.utc).timestamp(), t1.replace(tzinfo=dt.timezone.utc).timestamp()
     cap = row.get('charge_energy_used') or row.get('charge_energy_added')
-    es = S.ENERGYSRC.for_charge(row['id'], a, b) if (S.ENERGYSRC and cap) else None
+    es = ctx.ENERGYSRC.for_charge(row['id'], a, b) if (ctx.ENERGYSRC and cap) else None
     if es:                                            # originea energiei pe minute: retea directa + bateria casei incarcata din retea; soarele si bateria incarcata din soare = 0
-        S.RC_CACHE[k] = round(es['phi'] * cap * price, 2)
-        return S.RC_CACHE[k], True
-    hist = S.ha_history(S.HA['grid'], t0 - dt.timedelta(minutes=1), t1)
+        ctx.RC_CACHE[k] = round(es['phi'] * cap * price, 2)
+        return ctx.RC_CACHE[k], True
+    hist = ctx.ha_history(ctx.HA['grid'], t0 - dt.timedelta(minutes=1), t1)
     if not hist:                                      # eroare/lipsa istoric: nu cacha "0,00" pana la repornire
         return None, True
-    grid = S._integral(hist, a, b)
+    grid = ctx._integral(hist, a, b)
     if cap:
         grid = min(grid, cap)                          # importul casei nu poate depasi energia luata de masina
-    S.RC_CACHE[k] = round(grid * price, 2)
-    return S.RC_CACHE[k], True
+    ctx.RC_CACHE[k] = round(grid * price, 2)
+    return ctx.RC_CACHE[k], True
 
 
 def charges(car, limit, offset, cid=None, lo=None, hi=None, ids=None, budget=20):
@@ -111,17 +111,17 @@ def charges(car, limit, offset, cid=None, lo=None, hi=None, ids=None, budget=20)
     (liste, Sumar, Costuri, costul curselor, rapoarte, credit, statii), ca aceeasi incarcare sa aiba acelasi cost peste tot.
     `budget` = cate interogari NOI in Home Assistant are voie sa faca cererea; restul vine din cache (0 = doar din cache, fara nicio interogare). Cache-ul se completeaza cu
     features.drivecost.warm si la urmatoarele deschideri."""
-    rows = S._charges_rows(car, limit, offset, cid, lo, hi, ids)
-    if S.HA['grid']:
+    rows = ctx._charges_rows(car, limit, offset, cid, lo, hi, ids)
+    if ctx.HA['grid']:
         for r in rows:
             try:
-                val, fetched = S.real_cost(r, budget > 0)
+                val, fetched = ctx.real_cost(r, budget > 0)
                 budget -= 1 if fetched else 0
                 r['cost_real'] = val
             except Exception as e:  # noqa
                 budget = 0                            # HA nu raspunde: nu mai incerca pentru restul randurilor (altfel cererea dureaza minute)
                 log('real cost:', e, flush=True)
-    return S.decorate(rows)
+    return ctx.decorate(rows)
 
 
 def _charges_rows(car, limit, offset, cid=None, lo=None, hi=None, ids=None):
@@ -135,18 +135,18 @@ def _charges_rows(car, limit, offset, cid=None, lo=None, hi=None, ids=None):
     if ids is not None:
         extra += ' and cp.id = any(%s)'
         par.append(list(ids))
-    return S.q(f"""select cp.id, cp.start_date, cp.end_date, cp.charge_energy_added, cp.charge_energy_used, cp.duration_min, cp.cost, g.cost_per_unit as tariff,
+    return ctx.q(f"""select cp.id, cp.start_date, cp.end_date, cp.charge_energy_added, cp.charge_energy_used, cp.duration_min, cp.cost, g.cost_per_unit as tariff,
         coalesce(pp.latitude, a.latitude) as lat, coalesce(pp.longitude, a.longitude) as lon,
         cp.start_battery_level as start_soc, cp.end_battery_level as end_soc, cp.outside_temp_avg, cp.start_rated_range_km, cp.end_rated_range_km,
         (select max(charger_power) from charges ch where ch.charging_process_id=cp.id) as power_max,
         coalesce((select bool_or(fast_charger_present) from charges ch where ch.charging_process_id=cp.id), false) as dc,
-        {S.NAME_A} as name
+        {ctx.NAME_A} as name
       from charging_processes cp left join geofences g on g.id=cp.geofence_id left join addresses a on a.id=cp.address_id left join positions pp on pp.id=cp.position_id
       where cp.car_id=%s and cp.end_date is not null {'and cp.id=%s' if cid else ''}{extra} order by cp.start_date desc limit %s offset %s""", (car,) + ((cid,) if cid else ()) + tuple(par) + (limit, offset))
 
 
 def charge_points(cid):
-    rows = S.q("select date, charger_power, battery_level, charger_voltage, charger_actual_current, charge_energy_added from charges where charging_process_id=%s order by date", (cid,))
+    rows = ctx.q("select date, charger_power, battery_level, charger_voltage, charger_actual_current, charge_energy_added from charges where charging_process_id=%s order by date", (cid,))
     step = max(1, len(rows) // 400)
     pick = rows[::step] + ([rows[-1]] if rows and (len(rows) - 1) % step else [])
     return [[r['date'], r['charger_power'], r['battery_level'], r['charger_voltage'], r['charger_actual_current'], r['charge_energy_added']] for r in pick]
@@ -164,23 +164,23 @@ TRIP_MAX = 30                                                     # curse legate
 
 def trip(car, did):
     """Calatorie = cursa ceruta + cursele vecine cu pauza < 2 h. Intoarce segmentele cu puncte si opririle dintre ele (oprire / incarcare)."""
-    rows = S.q("""select id, start_date, end_date from drives where car_id=%s and end_date is not null
+    rows = ctx.q("""select id, start_date, end_date from drives where car_id=%s and end_date is not null
         and start_date between (select start_date - interval '3 days' from drives where id=%s) and (select end_date + interval '3 days' from drives where id=%s)
         order by start_date""", (car, did, did))
     idx = next((i for i, r in enumerate(rows) if r['id'] == did), None)
     if idx is None:
         return dict(segments=[], stops=[])
     lo = hi = idx
-    while lo > 0 and hi - lo < TRIP_MAX - 1 and S._dtp(rows[lo]['start_date']) - S._dtp(rows[lo - 1]['end_date']) < S.TRIP_GAP:
+    while lo > 0 and hi - lo < TRIP_MAX - 1 and ctx._dtp(rows[lo]['start_date']) - ctx._dtp(rows[lo - 1]['end_date']) < ctx.TRIP_GAP:
         lo -= 1
-    while hi < len(rows) - 1 and hi - lo < TRIP_MAX - 1 and S._dtp(rows[hi + 1]['start_date']) - S._dtp(rows[hi]['end_date']) < S.TRIP_GAP:
+    while hi < len(rows) - 1 and hi - lo < TRIP_MAX - 1 and ctx._dtp(rows[hi + 1]['start_date']) - ctx._dtp(rows[hi]['end_date']) < ctx.TRIP_GAP:
         hi += 1
     chain = rows[lo:hi + 1]
-    info = {d['id']: d for d in S.drives_by_ids(car, [r['id'] for r in chain])}
+    info = {d['id']: d for d in ctx.drives_by_ids(car, [r['id'] for r in chain])}
     per = max(120, 1400 // len(chain))
     segs = []
     for r in chain:
-        pts = S.q("select date, latitude, longitude, speed, power, battery_level, elevation from positions where drive_id=%s order by date", (r['id'],))
+        pts = ctx.q("select date, latitude, longitude, speed, power, battery_level, elevation from positions where drive_id=%s order by date", (r['id'],))
         step = max(1, -(-len(pts) // per))
         sel = pts[::step]
         if pts and sel[-1] is not pts[-1]:
@@ -190,10 +190,10 @@ def trip(car, did):
     for a, b in zip(segs, segs[1:]):
         if not a['points']:
             continue
-        t0, t1 = S._dtp(a['drive']['end_date']), S._dtp(b['drive']['start_date'])
+        t0, t1 = ctx._dtp(a['drive']['end_date']), ctx._dtp(b['drive']['start_date'])
         lat, lon = a['points'][-1][1], a['points'][-1][2]
-        ch = S.q(f"""select cp.id, cp.start_date, cp.end_date, cp.charge_energy_added kwh, cp.start_battery_level s0, cp.end_battery_level s1,
-            coalesce((select bool_or(fast_charger_present) from charges x where x.charging_process_id=cp.id), false) dc, {S.NAME_A} as name
+        ch = ctx.q(f"""select cp.id, cp.start_date, cp.end_date, cp.charge_energy_added kwh, cp.start_battery_level s0, cp.end_battery_level s1,
+            coalesce((select bool_or(fast_charger_present) from charges x where x.charging_process_id=cp.id), false) dc, {ctx.NAME_A} as name
             from charging_processes cp left join geofences g on g.id=cp.geofence_id left join addresses a on a.id=cp.address_id
             where cp.car_id=%s and cp.end_date is not null and cp.start_date between %s and %s order by cp.start_date limit 1""",
                (car, t0 - dt.timedelta(minutes=10), t1))
@@ -206,9 +206,9 @@ def trip(car, did):
 
 
 def demo_trip(did):
-    d1 = next((d for d in S.DEMO['drives'] if d['id'] == did), S.DEMO['drives'][0])
-    p1 = S.demo_points(d1['id'])
-    t_end = S._dtp(p1[-1][0])
+    d1 = next((d for d in ctx.DEMO['drives'] if d['id'] == did), ctx.DEMO['drives'][0])
+    p1 = ctx.demo_points(d1['id'])
+    t_end = ctx._dtp(p1[-1][0])
     r = random.Random(did + 99)
     lat, lon, soc, hd = p1[-1][1], p1[-1][2], 34.0, r.uniform(0, 6.28)
     start2 = t_end + dt.timedelta(minutes=24)
@@ -221,10 +221,10 @@ def demo_trip(did):
         lon += math.sin(hd) * step * .72
         soc -= .09
         p2.append([(start2 + dt.timedelta(seconds=k * 20)).isoformat(), lat, lon, max(0, round(v)), round(v * 1.3 - 30 + r.uniform(-25, 15)), round(soc, 1), 120 + 40 * math.sin(k / 18)])
-    end2 = S._dtp(p2[-1][0])
+    end2 = ctx._dtp(p2[-1][0])
     mk = lambda i, a, b, pts, n0, n1: dict(id=i, start_date=a.isoformat(), end_date=b.isoformat(), distance=round(len(pts) * 0.33, 1), duration_min=round((b - a).total_seconds() / 60),
                                           start_name=n0, end_name=n1, start_soc=pts[0][5], end_soc=pts[-1][5], kwh=round(len(pts) * 0.33 * 0.15, 1))
-    segs = [dict(drive=mk(d1['id'], S._dtp(p1[0][0]), t_end, p1, d1['start_name'], 'Supercharger Pitești'), points=p1),
+    segs = [dict(drive=mk(d1['id'], ctx._dtp(p1[0][0]), t_end, p1, d1['start_name'], 'Supercharger Pitești'), points=p1),
             dict(drive=mk(d1['id'] + 1000, start2, end2, p2, 'Supercharger Pitești', 'Sibiu'), points=p2)]
     stops = [dict(kind='charge', lat=p1[-1][1], lon=p1[-1][2], start=t_end.isoformat(), end=start2.isoformat(), kwh=17.9, s0=round(p1[-1][5]), s1=round(p1[-1][5] + 28), dc=True, name='Supercharger Pitești')]
     return dict(segments=segs, stops=stops)
@@ -248,7 +248,7 @@ def sleep_report(car, days, full=False):
     now = dt.datetime.utcnow()
     since = now - dt.timedelta(days=days)
     P = lambda x: dt.datetime.fromisoformat(x) if x else now
-    rows = S.q("select state::text as s, start_date, end_date from states where car_id=%s and coalesce(end_date, now() at time zone 'utc') > %s order by start_date", (car, since))
+    rows = ctx.q("select state::text as s, start_date, end_date from states where car_id=%s and coalesce(end_date, now() at time zone 'utc') > %s order by start_date", (car, since))
     runs = _runs(rows, now)
     for r in runs:                                   # taie la fereastra ceruta
         if P(r['start']) < since:
@@ -256,12 +256,12 @@ def sleep_report(car, days, full=False):
     sleep_s = sum((min(P(r['end']), now) - P(r['start'])).total_seconds() for r in runs if r['s'] == 'sleep')
     win = max((now - since).total_seconds(), 1)
     # trezirile scurte repetate (tipar de tip 'ciclu BLE'): perioade veghe intre doua somnuri, fara curse/incarcari
-    eff = (S.q("select efficiency from cars where id=%s", (car,)) or [{'efficiency': 0.15}])[0]['efficiency'] or 0.15
-    acts = S.q(f"""select 'd' as k, d.start_date, d.end_date, sp.battery_level as s0, ep.battery_level as s1, sp.ideal_battery_range_km as r0, ep.ideal_battery_range_km as r1, {NAME_B} as place
+    eff = (ctx.q("select efficiency from cars where id=%s", (car,)) or [{'efficiency': 0.15}])[0]['efficiency'] or 0.15
+    acts = ctx.q(f"""select 'd' as k, d.start_date, d.end_date, sp.battery_level as s0, ep.battery_level as s1, sp.ideal_battery_range_km as r0, ep.ideal_battery_range_km as r1, {NAME_B} as place
         from drives d left join positions sp on sp.id=d.start_position_id left join positions ep on ep.id=d.end_position_id
         left join geofences g2 on g2.id=d.end_geofence_id left join addresses a2 on a2.id=d.end_address_id
         where d.car_id=%s and d.end_date is not null and d.end_date > %s
-        union all select 'c', cp.start_date, cp.end_date, cp.start_battery_level, cp.end_battery_level, cp.start_ideal_range_km, cp.end_ideal_range_km, {S.NAME_A} as place
+        union all select 'c', cp.start_date, cp.end_date, cp.start_battery_level, cp.end_battery_level, cp.start_ideal_range_km, cp.end_ideal_range_km, {ctx.NAME_A} as place
         from charging_processes cp left join geofences g on g.id=cp.geofence_id left join addresses a on a.id=cp.address_id
         where cp.car_id=%s and cp.end_date is not null and cp.end_date > %s order by 2""", (car, since, car, since))
     busy = [(P(a['start_date']), P(a['end_date'])) for a in acts]
@@ -285,7 +285,7 @@ def sleep_report(car, days, full=False):
     by_day = {}
     try:
         import zoneinfo
-        tz = zoneinfo.ZoneInfo(S.LOCAL_TZ)
+        tz = zoneinfo.ZoneInfo(ctx.LOCAL_TZ)
     except Exception:  # noqa
         tz = dt.timezone.utc
     for r in runs:                                                   # zilele se taie la miezul noptii LOCAL (ca restul statisticilor), durata din timestamp-uri (corect si la schimbarea orei)
@@ -310,25 +310,25 @@ def activity(car, days, limit):
     """Cronologie unificata: curse, incarcari, stationari (>= 1 h), update-uri software, evenimente/automatizari din aplicatie."""
     since = dt.datetime.utcnow() - dt.timedelta(days=days)
     ev = []
-    for d in S.drives(car, 2000, 0, since):
-        if S._dtp(d['start_date']) >= since:
+    for d in ctx.drives(car, 2000, 0, since):
+        if ctx._dtp(d['start_date']) >= since:
             ev.append(dict(type='drive', t=d['start_date'], end=d['end_date'], id=d['id'], title='%s → %s' % (d['start_name'], d['end_name']),
                            km=d['distance'], kwh=d['kwh'], soc0=d['start_soc'], soc1=d['end_soc']))
-    for c in S.charges(car, 2000, 0, None, since):               # acelasi cost ca in lista de incarcari (inclusiv costul real)
-        if S._dtp(c['start_date']) >= since:
+    for c in ctx.charges(car, 2000, 0, None, since):               # acelasi cost ca in lista de incarcari (inclusiv costul real)
+        if ctx._dtp(c['start_date']) >= since:
             ev.append(dict(type='charge', t=c['start_date'], end=c['end_date'], id=c['id'], title=c['name'], kwh=c['charge_energy_added'], soc0=c['start_soc'], soc1=c['end_soc'], dc=c['dc'], cost=c['cost_eff']))
     try:
-        for i in S.sleep_report(car, min(days, 30), full=True)['idle_all']:
+        for i in ctx.sleep_report(car, min(days, 30), full=True)['idle_all']:
             if i['hours'] >= 1:
                 ev.append(dict(type='parked', t=i['start'], end=i['end'], title=i['place'] or '—', hours=i['hours'], drop=i['drop'], sleep_pct=i['pct_sleep'], kwh=i['kwh']))
     except Exception as e:  # noqa
         log('activity parked:', e, flush=True)
-    for u in S.q("select start_date, version from updates where car_id=%s and start_date > %s", (car, since)):
+    for u in ctx.q("select start_date, version from updates where car_id=%s and start_date > %s", (car, since)):
         ev.append(dict(type='update', t=u['start_date'], title=u['version']))
-    with S.NLOCK:
-        app_ev = list(S.EVENTS)
+    with ctx.NLOCK:
+        app_ev = list(ctx.EVENTS)
     for e in app_ev:
-        if S._dtp(e['t']) >= since:
+        if ctx._dtp(e['t']) >= since:
             ev.append(dict(type='app', t=e['t'], title=e['title'], msg=e['msg'], kind=e['kind']))
     ev.sort(key=lambda x: x['t'], reverse=True)
     return ev[:limit]
@@ -337,9 +337,9 @@ def activity(car, days, limit):
 def demo_activity():
     now = dt.datetime.utcnow()
     ev = []
-    for d in S.DEMO['drives'][:12]:
+    for d in ctx.DEMO['drives'][:12]:
         ev.append(dict(type='drive', t=d['start_date'], end=d['end_date'], id=d['id'], title='%s → %s' % (d['start_name'], d['end_name']), km=d['distance'], kwh=d['kwh'], soc0=d['start_soc'], soc1=d['end_soc']))
-    for c in S.DEMO['charges'][:5]:
+    for c in ctx.DEMO['charges'][:5]:
         ev.append(dict(type='charge', t=c['start_date'], end=c['end_date'], id=c['id'], title=c['name'], kwh=c['charge_energy_added'], soc0=c['start_soc'], soc1=c['end_soc'], dc=c['dc'], cost=c['cost']))
     ev.append(dict(type='update', t=(now - dt.timedelta(days=12)).isoformat(), title='2026.14.3'))
     ev.append(dict(type='parked', t=(now - dt.timedelta(hours=20)).isoformat(), end=(now - dt.timedelta(hours=8)).isoformat(), title='Acasă', hours=12, drop=1, sleep_pct=78, kwh=0.6))
@@ -349,7 +349,7 @@ def demo_activity():
 
 def battery_health(car):
     """Capacitate utilizabila estimata din incarcari, curbe de incarcare comparate, consum in functie de temperatura si viteza."""
-    ses = S.q("""select cp.id, cp.start_date, cp.charge_energy_added as kwh, cp.start_battery_level as s0, cp.end_battery_level as s1,
+    ses = ctx.q("""select cp.id, cp.start_date, cp.charge_energy_added as kwh, cp.start_battery_level as s0, cp.end_battery_level as s1,
         (select bool_or(fast_charger_present) from charges ch where ch.charging_process_id=cp.id) as dc
         from charging_processes cp where cp.car_id=%s and cp.end_date is not null and cp.charge_energy_added > 3 and cp.end_battery_level - cp.start_battery_level >= 15
         order by cp.start_date""", (car,))
@@ -360,14 +360,14 @@ def battery_health(car):
     last = [x for x in ses[-12:]][-6:]
     curves = []
     for x in last:
-        pts = S.q("""select battery_level as soc, avg(charger_power) as kw from charges where charging_process_id=%s and battery_level is not null and charger_power is not null
+        pts = ctx.q("""select battery_level as soc, avg(charger_power) as kw from charges where charging_process_id=%s and battery_level is not null and charger_power is not null
             group by battery_level order by 1""", (x['id'],))
         bucket = {}
         for p in pts:
             bucket.setdefault(int(p['soc']) // 5 * 5, []).append(p['kw'])
         curves.append(dict(id=x['id'], date=x['start_date'], dc=bool(x['dc']), pts=[[k, round(sum(v) / len(v), 1)] for k, v in sorted(bucket.items())]))
-    eff = (S.q("select efficiency from cars where id=%s", (car,)) or [{'efficiency': 0.15}])[0]['efficiency'] or 0.15
-    dr = S.q("""select d.distance, d.duration_min, d.outside_temp_avg as t, (d.start_ideal_range_km - d.end_ideal_range_km) as rng from drives d
+    eff = (ctx.q("select efficiency from cars where id=%s", (car,)) or [{'efficiency': 0.15}])[0]['efficiency'] or 0.15
+    dr = ctx.q("""select d.distance, d.duration_min, d.outside_temp_avg as t, (d.start_ideal_range_km - d.end_ideal_range_km) as rng from drives d
         where d.car_id=%s and d.end_date is not null and d.distance > 5 and d.duration_min > 3 and d.start_date > (now() at time zone 'utc') - interval '1 year'""", (car,))
     bt, bs = {}, {}
     for d in dr:
@@ -426,18 +426,18 @@ def drive_score(acc, brk, km):
 
 def drive_events(did):
     """Evenimente din puncte brute: franari/accelerari bruste, energie recuperata, scor de conducere."""
-    rows = S.q("select date, speed, power from positions where drive_id=%s and speed is not null order by date", (did,))
+    rows = ctx.q("select date, speed, power from positions where drive_id=%s and speed is not null order by date", (did,))
     regen = 0.0
     pts = []
     for r in rows:
-        pts.append((S._dtp(r['date']).timestamp(), r['speed']))
+        pts.append((ctx._dtp(r['date']).timestamp(), r['speed']))
     for a, b in zip(rows, rows[1:]):
-        dtt = (S._dtp(b['date']) - S._dtp(a['date'])).total_seconds()
+        dtt = (ctx._dtp(b['date']) - ctx._dtp(a['date'])).total_seconds()
         if 0 < dtt <= 6 and b['power'] is not None and b['power'] < 0:
             regen += -b['power'] * dtt / 3600
-    acc, brk = S.hard_events(pts)
-    d = S.q("select distance from drives where id=%s", (did,))
-    return dict(hard_accel=acc, hard_brake=brk, regen_kwh=round(regen, 2), score=S.drive_score(acc, brk, d[0]['distance'] if d else 0))
+    acc, brk = ctx.hard_events(pts)
+    d = ctx.q("select distance from drives where id=%s", (did,))
+    return dict(hard_accel=acc, hard_brake=brk, regen_kwh=round(regen, 2), score=ctx.drive_score(acc, brk, d[0]['distance'] if d else 0))
 
 
 # O cursa conteaza in Wh/km doar daca are autonomie la ambele capete, cel putin 1 km, energie pozitiva si sub 1500 Wh/km (aceeasi regula ca la Statistici consum)
@@ -451,31 +451,31 @@ def overview(car, days, lo=None, hi=None):
     until = hi
     dh, ch_h = (' and d.start_date < %s' if until else ''), (' and start_date < %s' if until else '')
     P = (car, since) + ((until,) if until else ())
-    d = S.q("""select count(*) n, coalesce(sum(d.distance),0) km, coalesce(sum(d.distance) filter (where d.start_ideal_range_km is not null and d.end_ideal_range_km is not null),0) km_e,
+    d = ctx.q("""select count(*) n, coalesce(sum(d.distance),0) km, coalesce(sum(d.distance) filter (where d.start_ideal_range_km is not null and d.end_ideal_range_km is not null),0) km_e,
         coalesce(sum(d.duration_min),0) minutes,
         coalesce(sum((d.start_ideal_range_km-d.end_ideal_range_km)*c.efficiency),0) kwh, coalesce(max(d.speed_max),0) vmax,
         coalesce(sum(d.distance) filter (where """ + VALID_DRIVE_SQL + """),0) km_v,
         coalesce(sum((d.start_ideal_range_km-d.end_ideal_range_km)*c.efficiency) filter (where """ + VALID_DRIVE_SQL + """),0) kwh_v,
         count(*) filter (where """ + VALID_DRIVE_SQL + """) n_v
         from drives d join cars c on c.id=d.car_id where d.car_id=%s and d.start_date>=%s""" + dh + """ and d.end_date is not null""", P)[0]
-    ch = S.q("""select count(*) n, coalesce(sum(charge_energy_added),0) kwh, coalesce(sum(cost),0) cost, coalesce(sum(duration_min),0) minutes
+    ch = ctx.q("""select count(*) n, coalesce(sum(charge_energy_added),0) kwh, coalesce(sum(cost),0) cost, coalesce(sum(duration_min),0) minutes
         from charging_processes where car_id=%s and start_date>=%s""" + ch_h + """ and end_date is not null""", P)[0]
-    byday = S.q(f"""select to_char(date_trunc('day', d.start_date at time zone 'UTC' at time zone '{S.LOCAL_TZ}'),'YYYY-MM-DD') as day, sum(d.distance) km,
+    byday = ctx.q(f"""select to_char(date_trunc('day', d.start_date at time zone 'UTC' at time zone '{ctx.LOCAL_TZ}'),'YYYY-MM-DD') as day, sum(d.distance) km,
         sum((d.start_ideal_range_km-d.end_ideal_range_km)*c.efficiency) kwh from drives d join cars c on c.id=d.car_id
         where d.car_id=%s and d.start_date>=%s""" + dh + """ and d.end_date is not null group by 1 order by 1""", P)
-    chday = S.q(f"""select to_char(date_trunc('day', start_date at time zone 'UTC' at time zone '{S.LOCAL_TZ}'),'YYYY-MM-DD') as day, sum(charge_energy_added) kwh, sum(cost) cost
+    chday = ctx.q(f"""select to_char(date_trunc('day', start_date at time zone 'UTC' at time zone '{ctx.LOCAL_TZ}'),'YYYY-MM-DD') as day, sum(charge_energy_added) kwh, sum(cost) cost
         from charging_processes where car_id=%s and start_date>=%s""" + ch_h + """ and end_date is not null group by 1 order by 1""", P)
     try:                                                      # cost efectiv: acelasi lant ca in lista de incarcari (manual > real > loc salvat > TeslaMate), prin decorate()
         budget, tot, man, kwh_c = 60, 0.0, 0, 0.0         # kwh_c = kWh doar din sesiunile cu cost cunoscut (pentru pretul mediu pe kWh)
-        rows = S.charges(car, 5000, 0, None, since, until, None, budget=budget)
+        rows = ctx.charges(car, 5000, 0, None, since, until, None, budget=budget)
         import zoneinfo
-        ltz = zoneinfo.ZoneInfo(S.LOCAL_TZ)
+        ltz = zoneinfo.ZoneInfo(ctx.LOCAL_TZ)
         per_day = {}
         for r in rows:
             if r['cost_eff'] is not None:
                 tot += r['cost_eff']
                 kwh_c += r['charge_energy_added'] or 0
-                day = S._dtp(r['start_date']).replace(tzinfo=dt.timezone.utc).astimezone(ltz).strftime('%Y-%m-%d')
+                day = ctx._dtp(r['start_date']).replace(tzinfo=dt.timezone.utc).astimezone(ltz).strftime('%Y-%m-%d')
                 per_day[day] = per_day.get(day, 0.0) + r['cost_eff']
             man += 1 if r.get('cost_manual') is not None else 0
         ch['cost_eff'] = round(tot, 2)
@@ -483,18 +483,18 @@ def overview(car, days, lo=None, hi=None):
         ch['kwh_c'] = round(kwh_c, 2)
         for x in chday:                                       # barele zilnice folosesc aceleasi costuri ca totalul
             x['cost'] = round(per_day.get(x['day'], 0.0), 2)
-        if S.ha_ok() and S.HA['grid']:
+        if ctx.ha_ok() and ctx.HA['grid']:
             ch['cost_real'] = ch['cost_eff']
     except Exception as e:  # noqa
         log('overview cost:', e, flush=True)
-    odo = S.q("select max(odometer) odo from positions where car_id=%s", (car,))
+    odo = ctx.q("select max(odometer) odo from positions where car_id=%s", (car,))
     ev_total = None
-    if S.DRIVECOST:
+    if ctx.DRIVECOST:
         try:
-            ev_total = S.DRIVECOST.total(car, [r['id'] for r in S.q("select id from drives where car_id=%s and start_date>=%s" + (' and start_date < %s' if until else '') + " and end_date is not null", P)])
+            ev_total = ctx.DRIVECOST.total(car, [r['id'] for r in ctx.q("select id from drives where car_id=%s and start_date>=%s" + (' and start_date < %s' if until else '') + " and end_date is not null", P)])
         except Exception as e:  # noqa
             log('cost curse (stats):', e, flush=True)
-    ice = S.ice_calc(byday, d['kwh'], ch.get('cost_eff', ch['cost']), ch.get('kwh_c', ch['kwh']), ev_total=ev_total)
+    ice = ctx.ice_calc(byday, d['kwh'], ch.get('cost_eff', ch['cost']), ch.get('kwh_c', ch['kwh']), ev_total=ev_total)
     return dict(days=days, drives=d, charges=ch, by_day=byday, charge_by_day=chday, odometer=(odo[0]['odo'] if odo else None), ice=ice)
 
 
@@ -508,7 +508,7 @@ def period_days(lo, hi, default=30):
 def sleep_info(car):
     """Somn din tabelul states TeslaMate. Atentie: la aceasta masina 'offline' = adormita (confirmat cu senzorul BLE), deci asleep+offline = somn;
     randurile consecutive se contopesc intr-un singur interval de somn."""
-    rows = S.q("select state::text as s, start_date, end_date from states where car_id=%s order by start_date desc limit 120", (car,))
+    rows = ctx.q("select state::text as s, start_date, end_date from states where car_id=%s order by start_date desc limit 120", (car,))
     if not rows:
         return None
     now = dt.datetime.utcnow()
@@ -528,12 +528,12 @@ def sleep_info(car):
 
 
 def battery(car):
-    rng = S.q("""select to_char(date_trunc('week', date),'YYYY-MM-DD') week, avg(ideal_battery_range_km*100.0/battery_level) as range100,
+    rng = ctx.q("""select to_char(date_trunc('week', date),'YYYY-MM-DD') week, avg(ideal_battery_range_km*100.0/battery_level) as range100,
         avg(rated_battery_range_km*100.0/battery_level) as rated100 from positions
         where car_id=%s and battery_level>=20 and ideal_battery_range_km is not null and date>now() - interval '2 years' group by 1 order by 1""", (car,))
-    states = S.q("""select state::text as s, sum(extract(epoch from (coalesce(end_date, now()) - start_date)))/3600 as hours from states
+    states = ctx.q("""select state::text as s, sum(extract(epoch from (coalesce(end_date, now()) - start_date)))/3600 as hours from states
         where car_id=%s and start_date>now() - interval '30 days' group by 1""", (car,))
-    upd = S.q("select start_date, version from updates where car_id=%s order by start_date desc limit 8", (car,))
+    upd = ctx.q("select start_date, version from updates where car_id=%s order by start_date desc limit 8", (car,))
     return dict(range100=rng, states=states, updates=upd)
 
 
@@ -548,8 +548,8 @@ PROVIDES = ()
 # --- /dependente ---
 
 
-def init(S_):
-    global S
-    S = S_
+def init(ctx_):
+    global ctx
+    ctx = ctx_
     for n in EXPORTS:
-        setattr(S, n, globals()[n])
+        setattr(ctx, n, globals()[n])

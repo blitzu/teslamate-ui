@@ -4,7 +4,7 @@ import threading
 import time
 from core.logutil import log
 
-S = None
+ctx = None
 
 
 IMP = dict(running=False, phase='', done=0, total=0, result=None, error='', dry=False, started=0)
@@ -13,12 +13,12 @@ ILOCK = threading.Lock()
 
 def imp_conn():
     import psycopg2
-    return psycopg2.connect(**S.DB)
+    return psycopg2.connect(**ctx.DB)
 
 
 def imp_action(car, body):
     import importer
-    token = S.cget('tessie_token', 'TESSIE_TOKEN')
+    token = ctx.cget('tessie_token', 'TESSIE_TOKEN')
     act = body.get('action')
     if act == 'undo':
         if not (os.path.isfile(importer.LEDGER) or os.path.isfile(importer.LEDGER + '.pending')):
@@ -45,8 +45,8 @@ def imp_action(car, body):
             vs = importer.vehicles(token)
         except importer.TessieError as e:
             return dict(ok=False, reason=str(e))
-        return dict(ok=True, vehicles=[dict(vin_tail=v['vin'][-6:], name=v['name'], match=(v['vin'] == S.vin_for(car))) for v in vs])
-    vin = S.vin_for(car)
+        return dict(ok=True, vehicles=[dict(vin_tail=v['vin'][-6:], name=v['name'], match=(v['vin'] == ctx.vin_for(car))) for v in vs])
+    vin = ctx.vin_for(car)
     if not vin:
         return dict(ok=False, reason='Nu există VIN în TeslaMate.')
     mode = 'older' if body.get('mode') == 'older' else 'gaps'
@@ -96,8 +96,8 @@ PROVIDES = ()
 # --- /dependente ---
 
 
-def init(S_):
-    global S
-    S = S_
+def init(ctx_):
+    global ctx
+    ctx = ctx_
     for n in EXPORTS:
-        setattr(S, n, globals()[n])
+        setattr(ctx, n, globals()[n])

@@ -175,11 +175,11 @@ PROVIDES = ('IDLEUSE',)
 # --- /dependente ---
 
 
-def init(S):
+def init(ctx):
     def tzoff():
         try:
             import zoneinfo
-            z = zoneinfo.ZoneInfo(S.LOCAL_TZ)
+            z = zoneinfo.ZoneInfo(ctx.LOCAL_TZ)
             return lambda t: int(dt.datetime.fromtimestamp(t, z).utcoffset().total_seconds())
         except Exception:  # noqa
             return lambda t: 0
@@ -191,7 +191,7 @@ def init(S):
         pad = dt.timedelta(days=3)
         wlo = lo - pad if lo else None
         whi = (hi + pad) if hi else None
-        eff = (S.q('select efficiency e from cars where id=%s', (car,)) or [{}])[0].get('e') or 0.15
+        eff = (ctx.q('select efficiency e from cars where id=%s', (car,)) or [{}])[0].get('e') or 0.15
         sp, bp = ['car_id = %s', 'drive_id is null', 'ideal_battery_range_km is not null'], [car]
         if wlo:
             sp.append('date >= %s')
@@ -199,7 +199,7 @@ def init(S):
         if whi:
             sp.append('date < %s')
             bp.append(whi)
-        samples = [(float(r['t']), float(r['r']), bool(r['c']), bool(r['h'])) for r in S.q(
+        samples = [(float(r['t']), float(r['r']), bool(r['c']), bool(r['h'])) for r in ctx.q(
             'select extract(epoch from date) t, ideal_battery_range_km r, is_climate_on c, battery_heater h from positions where ' + ' and '.join(sp) + ' order by date', tuple(bp))]
         busy, plug = [], []
         for tab in ('drives', 'charging_processes'):
@@ -211,7 +211,7 @@ def init(S):
                 sel.append('start_date < %s')
                 par.append(whi)
             extra = ', charge_energy_added ea, charge_energy_used eu' if tab == 'charging_processes' else ''
-            for r in S.q('select start_date a, end_date b, start_ideal_range_km ra, end_ideal_range_km rb' + extra + ' from ' + tab + ' where ' + ' and '.join(sel), tuple(par)):
+            for r in ctx.q('select start_date a, end_date b, start_ideal_range_km ra, end_ideal_range_km rb' + extra + ' from ' + tab + ' where ' + ' and '.join(sel), tuple(par)):
                 a = P(dt.datetime.fromisoformat(str(r['a']))) if r['a'] else None
                 if a is None:
                     continue
@@ -222,19 +222,19 @@ def init(S):
                 else:
                     busy.append((a, b, ra, rb))
         since = P(lo) if lo else 0
-        ev = [(x['ts'], x['new']) for x in S.OWN.rows('select ts, new from events where key=? and car=? and ts >= ? order by ts', ('sentry_mode', car, since - 86400))]
-        prev = S.OWN.one('select ts, new from events where key=? and car=? and ts < ? order by ts desc limit 1', ('sentry_mode', car, since - 86400))
+        ev = [(x['ts'], x['new']) for x in ctx.OWN.rows('select ts, new from events where key=? and car=? and ts >= ? order by ts', ('sentry_mode', car, since - 86400))]
+        prev = ctx.OWN.one('select ts, new from events where key=? and car=? and ts < ? order by ts desc limit 1', ('sentry_mode', car, since - 86400))
         sentry = intervals_from_events(([(prev['ts'], prev['new'])] if prev else []) + ev, 'True', now)
         return samples, busy, sentry, float(eff), plug
 
     def price_and_driving(car, lo, hi):
         """(pret mediu pe kWh din baterie in perioada, kWh condusi in perioada) - pretul vine din costul curselor (FIFO din drivecost)."""
         try:
-            ds = S.drives(car, 100000, 0, lo, hi)
+            ds = ctx.drives(car, 100000, 0, lo, hi)
         except Exception:  # noqa
             return None, None
         km = sum(float(d['kwh']) for d in ds if d.get('kwh') and d['kwh'] > 0)
-        dc = getattr(S, 'DRIVECOST', None)
+        dc = getattr(ctx, 'DRIVECOST', None)
         try:
             costs = dc.costs(car, False) if dc else {}
         except Exception:  # noqa
@@ -251,12 +251,12 @@ def init(S):
         """Consumul in afara condusului pentru [lo, hi) (datetime UTC fara fus; None = fara limita). Folosit si de pagina de statistici de consum."""
         samples, busy, sentry, eff, plug = load(car, lo, hi)
         P = lambda x: x.replace(tzinfo=dt.timezone.utc).timestamp()
-        es = getattr(S, 'ENERGYSRC', None)
+        es = getattr(ctx, 'ENERGYSRC', None)
         phi_fn = (lambda a, b: (es.share(a, b) or {}).get('phi')) if es else None                  # sursa energiei din priza, minut cu minut (features.energysrc)
         res = analyze(samples, busy, sentry, eff, P(lo) if lo else None, P(hi) if hi else None, tzoff(), plug=plug, phi=phi_fn)
         price, driving = price_and_driving(car, lo, hi)
         try:
-            grid_price = float(S.cget('price_grid', 'PRICE_GRID', '') or 0) or None
+            grid_price = float(ctx.cget('price_grid', 'PRICE_GRID', '') or 0) or None
         except (TypeError, ValueError):
             grid_price = None
         out = summarize(res, price, driving, grid_price)
@@ -265,15 +265,15 @@ def init(S):
         out['period'] = dict(from_=lo.isoformat() if lo else None, to=hi.isoformat() if hi else None)
         return out
 
-    S.IDLEUSE = compute
+    ctx.IDLEUSE = compute
 
-    @S.route('GET', '/api/idleuse')
+    @ctx.route('GET', '/api/idleuse')
     def api(h, a):
-        hc = S.has_cars()
+        hc = ctx.has_cars()
         if hc is None:
-            raise S.DBDown()
+            raise ctx.DBDown()
         if hc is False:
             return dict(empty=True)
         car = int(a.get('car', 1))
-        lo, hi, _ = S.list_filters(a, 'drive')
+        lo, hi, _ = ctx.list_filters(a, 'drive')
         return compute(car, lo, hi)

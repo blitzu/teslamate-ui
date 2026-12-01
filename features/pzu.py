@@ -56,25 +56,25 @@ PROVIDES = ('PZU',)
 # --- /dependente ---
 
 
-def init(S):
-    S.OWN.migrate('pzu', ['create table pzu_prices (ts integer primary key, eur_mwh real not null)'])
+def init(ctx):
+    ctx.OWN.migrate('pzu', ['create table pzu_prices (ts integer primary key, eur_mwh real not null)'])
     DEFAULT = dict(addon=0.0, vat=21.0, from_h=22, to_h=7)
 
     def cfg():
         c = dict(DEFAULT)
-        c.update({k: v for k, v in (S.OWN.kv_get('pzu_cfg', {}) or {}).items() if k in DEFAULT})
+        c.update({k: v for k, v in (ctx.OWN.kv_get('pzu_cfg', {}) or {}).items() if k in DEFAULT})
         return c
 
     def tz():
         try:
             import zoneinfo
-            return zoneinfo.ZoneInfo(S.LOCAL_TZ)
+            return zoneinfo.ZoneInfo(ctx.LOCAL_TZ)
         except Exception:  # noqa
             return dt.timezone.utc
 
     def fetch_prices(day_a, day_b):
         """Completeaza in cache preturile pentru [day_a, day_b] (date UTC) care lipsesc."""
-        have = {r['d'] for r in S.OWN.rows("select distinct date(ts, 'unixepoch') d from pzu_prices where ts >= ? and ts < ?",
+        have = {r['d'] for r in ctx.OWN.rows("select distinct date(ts, 'unixepoch') d from pzu_prices where ts >= ? and ts < ?",
                                            (int(dt.datetime(day_a.year, day_a.month, day_a.day, tzinfo=dt.timezone.utc).timestamp()), int(dt.datetime(day_b.year, day_b.month, day_b.day, tzinfo=dt.timezone.utc).timestamp()) + 86400))}
         d, need = day_a, []
         while d <= day_b:
@@ -85,19 +85,19 @@ def init(S):
         while i < len(need):
             chunk = need[i:i + 31]
             i += 31
-            r = json.loads(S._get_text('https://api.energy-charts.info/price?bzn=RO&start=%s&end=%s' % (chunk[0].isoformat(), chunk[-1].isoformat()), 40))
+            r = json.loads(ctx._get_text('https://api.energy-charts.info/price?bzn=RO&start=%s&end=%s' % (chunk[0].isoformat(), chunk[-1].isoformat()), 40))
             rows = [(int(t), float(p)) for t, p in zip(r.get('unix_seconds') or [], r.get('price') or []) if p is not None]
             if rows:
-                S.OWN.many('insert into pzu_prices(ts, eur_mwh) values(?,?) on conflict(ts) do update set eur_mwh=excluded.eur_mwh', rows)
+                ctx.OWN.many('insert into pzu_prices(ts, eur_mwh) values(?,?) on conflict(ts) do update set eur_mwh=excluded.eur_mwh', rows)
 
     def rate_for(day_a, day_b, code):
         """Curs EUR -> moneda pe zile (ultimul curs cunoscut pentru weekenduri)."""
         if code == 'EUR':
             return lambda d: 1.0
-        cache = S.OWN.kv_get('fx_' + code, {}) or {}
+        cache = ctx.OWN.kv_get('fx_' + code, {}) or {}
         missing = [d for d in ((day_a + dt.timedelta(days=i)).isoformat() for i in range((day_b - day_a).days + 1)) if d not in cache]
         if missing:
-            r = json.loads(S._get_text('https://api.frankfurter.dev/v1/%s..%s?base=EUR&symbols=%s' % (day_a.isoformat(), day_b.isoformat(), code), 30))
+            r = json.loads(ctx._get_text('https://api.frankfurter.dev/v1/%s..%s?base=EUR&symbols=%s' % (day_a.isoformat(), day_b.isoformat(), code), 30))
             got = {d: v[code] for d, v in (r.get('rates') or {}).items()}
             cache.update(got)
             if got:                                                    # weekendurile/sarbatorile nu apar in raspuns: le umplem cu ultimul curs, ca sa nu reinterogam la fiecare cerere
@@ -108,7 +108,7 @@ def init(S):
                         last = cache[d]
                     elif last is not None and d < top:
                         cache[d] = last
-            S.OWN.kv_set('fx_' + code, cache)
+            ctx.OWN.kv_set('fx_' + code, cache)
         keys = sorted(cache)
 
         def f(d):
@@ -118,31 +118,31 @@ def init(S):
 
     def analyze(car, days):
         c = cfg()
-        code = CODES.get(str(S.CURRENCY).strip().lower(), '')
+        code = CODES.get(str(ctx.CURRENCY).strip().lower(), '')
         if not code:
-            raise ValueError('Moneda "%s" nu poate fi convertită automat.' % S.CURRENCY)
+            raise ValueError('Moneda "%s" nu poate fi convertită automat.' % ctx.CURRENCY)
         today = dt.date.today()
         since = (dt.datetime.utcnow() - dt.timedelta(days=days)).isoformat()
         try:
-            gprice = float(S.cget('price_grid', 'PRICE_GRID', '') or 0)
+            gprice = float(ctx.cget('price_grid', 'PRICE_GRID', '') or 0)
         except ValueError:
             gprice = 0
-        sess = [r for r in S._charges_rows(car, 3000, 0, None, dt.datetime.fromisoformat(since)) if r['start_date'] >= since and not r['dc'] and (r['power_max'] or 0) <= 25 and re.search(r'acas|home', r['name'] or '', re.I)]
+        sess = [r for r in ctx._charges_rows(car, 3000, 0, None, dt.datetime.fromisoformat(since)) if r['start_date'] >= since and not r['dc'] and (r['power_max'] or 0) <= 25 and re.search(r'acas|home', r['name'] or '', re.I)]
         if not sess:
             return dict(sessions=[], months=[], config=c, note='Nicio încărcare AC acasă în perioadă.')
         d0 = dt.datetime.fromisoformat(min(r['start_date'] for r in sess)).date() - dt.timedelta(days=1)
         try:
             fetch_prices(d0, today)
         except Exception as e:  # noqa
-            S.log('pzu preturi: %s (folosesc ce am in cache)' % e)           # fara retea, sesiunile deja acoperite de cache se calculeaza in continuare
+            ctx.log('pzu preturi: %s (folosesc ce am in cache)' % e)           # fara retea, sesiunile deja acoperite de cache se calculeaza in continuare
         try:
             rate = rate_for(d0, today, code)
         except Exception as e:  # noqa
-            S.log('pzu curs: %s (folosesc ce am in cache)' % e)
-            cache_fx = S.OWN.kv_get('fx_' + code, {}) or {}
+            ctx.log('pzu curs: %s (folosesc ce am in cache)' % e)
+            cache_fx = ctx.OWN.kv_get('fx_' + code, {}) or {}
             keys_fx = sorted(cache_fx)
             rate = lambda d: next((cache_fx[k] for k in reversed(keys_fx) if k <= d), cache_fx[keys_fx[0]] if keys_fx else 1.0)
-        prices = {r['ts']: r['eur_mwh'] for r in S.OWN.rows('select ts, eur_mwh from pzu_prices where ts >= ?', (int(dt.datetime(d0.year, d0.month, d0.day, tzinfo=dt.timezone.utc).timestamp()),))}
+        prices = {r['ts']: r['eur_mwh'] for r in ctx.OWN.rows('select ts, eur_mwh from pzu_prices where ts >= ?', (int(dt.datetime(d0.year, d0.month, d0.day, tzinfo=dt.timezone.utc).timestamp()),))}
 
         def price_kwh(slot):
             p = prices.get(slot)
@@ -153,7 +153,7 @@ def init(S):
         for r in sess:
             if not r['end_date']:
                 continue
-            rows = S.q('select date, charger_power from charges where charging_process_id=%s order by date', (r['id'],))
+            rows = ctx.q('select date, charger_power from charges where charging_process_id=%s order by date', (r['id'],))
             samples = [(dt.datetime.fromisoformat(x['date']).replace(tzinfo=dt.timezone.utc).timestamp(), x['charger_power'] or 0) for x in rows]
             energy = slot_energy(samples)
             wall = sum(energy.values())
@@ -192,13 +192,13 @@ def init(S):
                 m[k] = round(m[k], 2)
         return dict(sessions=sorted(out, key=lambda x: x['start'], reverse=True), months=sorted(months.values(), key=lambda m: m['month'], reverse=True), config=c, currency=code, fixed_price=gprice or None)
 
-    S.PZU = analyze
+    ctx.PZU = analyze
 
-    @S.route('GET', '/api/pzu')
+    @ctx.route('GET', '/api/pzu')
     def api(h, a):
-        hc = S.has_cars()
+        hc = ctx.has_cars()
         if hc is None:
-            raise S.DBDown()
+            raise ctx.DBDown()
         if hc is False:
             return dict(sessions=[], months=[], config=cfg(), note='În demo nu există încărcări reale.')
         try:
@@ -206,11 +206,11 @@ def init(S):
         except ValueError as e:
             return dict(sessions=[], months=[], config=cfg(), note=str(e))
         except Exception as e:  # noqa
-            S.log('pzu: %s' % e)
+            ctx.log('pzu: %s' % e)
             return dict(sessions=[], months=[], config=cfg(), note='Nu pot citi prețurile PZU acum (%s).' % str(e)[:80])
 
-    @S.route('POST', '/api/pzu/config', pin=True, role='admin')
+    @ctx.route('POST', '/api/pzu/config', pin=True, role='admin')
     def set_cfg(h, b):
         c = dict(addon=max(0.0, min(float(b.get('addon', 0)), 10)), vat=max(0.0, min(float(b.get('vat', 21)), 40)), from_h=max(0, min(int(b.get('from_h', 22)), 23)), to_h=max(0, min(int(b.get('to_h', 7)), 23)))
-        S.OWN.kv_set('pzu_cfg', c)
+        ctx.OWN.kv_set('pzu_cfg', c)
         return dict(ok=True, config=c)

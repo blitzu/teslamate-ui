@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """TeslaMate UI (stil Tessie): backend. MQTT (live) + Postgres TeslaMate (istoric) -> JSON/SSE. Fara date demo cat timp TeslaMate nu are masini => mod DEMO."""
-import sys, json, math, os, re, queue, random, secrets, socket, ssl, threading, time, datetime as dt
+import sys, json, math, os, re, queue, random, secrets, threading, time, datetime as dt
 import urllib.request, urllib.error, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
@@ -140,6 +140,11 @@ def mqtt_thread():
 
 
 # ---------------------------------------------------------------- DB
+import core.static as _core_static                    # noqa: E402
+import core.sse as _core_sse                          # noqa: E402
+_core_static.S = _core_sse.S = sys.modules[__name__]   # fisiere statice + SSE: citesc restul aplicatiei prin S, la apel
+from core.static import static_build, static_encode    # noqa: E402,F401  (mutate in core/static.py; re-exportate)
+import core.pg as _core_pg   # noqa: E402
 from core.pg import DB, DB_SEM, DBDown, q          # noqa: E402,F401  (mutate in core/pg.py; re-exportate: S.q, S.DB, S.DBDown)
 # (Istoric din TeslaMate: masini, curse, incarcari: mutat in features/history.py)
 
@@ -159,57 +164,12 @@ def _get_text(url, timeout=20):
 # (Versiune si actualizari: mutat in features/updates.py)
 
 
-_BUILD = [0.0, '']
-
-
-GZ_CACHE = {}                       # amprenta continutului -> bytes comprimati (un fisier static se comprima o singura data)
-GZ_TYPES = ('text/html', 'text/javascript', 'text/css', 'image/svg+xml', 'application/json', 'application/manifest+json')
-
-
-def static_encode(b, ct, accept_encoding):
-    """(corp, Content-Encoding sau None, ETag) pentru un fisier static: gzip daca browserul il accepta si tipul se comprima bine; ETag din continut (diferit pentru varianta comprimata)."""
-    h = hashlib.sha1(b).hexdigest()[:20]
-    if len(b) > 1024 and ct.split(';')[0] in GZ_TYPES and 'gzip' in (accept_encoding or '').lower():
-        z = GZ_CACHE.get(h)
-        if z is None:
-            import gzip
-            z = gzip.compress(b, 6, mtime=0)
-            if len(GZ_CACHE) > 300:
-                GZ_CACHE.clear()
-            GZ_CACHE[h] = z
-        return z, 'gzip', '"%s-gz"' % h
-    return b, None, '"%s"' % h
-
-
-def static_build():
-    """Amprenta fisierelor aplicatiei (cale, marime, data) + versiunea: se schimba la orice deploy. Clientul o compara si se reincarca singur."""
-    if time.time() - _BUILD[0] < 10 and _BUILD[1]:
-        return _BUILD[1]
-    h = hashlib.sha1(APP_VERSION.encode())
-    try:
-        for root, _, files in sorted(os.walk(STATIC)):
-            for f in sorted(files):
-                p = os.path.join(root, f)
-                st = os.stat(p)
-                h.update(('%s|%d|%d;' % (os.path.relpath(p, STATIC), st.st_size, int(st.st_mtime))).encode())
-    except OSError:
-        pass
-    _BUILD[0], _BUILD[1] = time.time(), h.hexdigest()[:10]
-    return _BUILD[1]
 
 
 def app_brief():
     return dict(version=APP_VERSION, commit=BUILD_COMMIT, build=static_build(), latest=UPD['latest'] if (update_enabled() and update_newer()) else '')
 
 
-def parse_llms(txt):
-    """(Euro 95 EUR/l, Diesel EUR/l, data sursei) din pagina llms.txt a fuel-prices.eu."""
-    e95 = re.search(r'^Euro 95\s+€\s*([0-9]+\.[0-9]+)', txt, re.M)
-    dsl = re.search(r'^Diesel\s+€\s*([0-9]+\.[0-9]+)', txt, re.M)
-    upd = re.search(r'^Last updated:\s*(\d{4}-\d{2}-\d{2})', txt, re.M)
-    if not (e95 and dsl):
-        raise ValueError('format necunoscut')
-    return float(e95.group(1)), float(dsl.group(1)), (upd.group(1) if upd else '')
 
 
 
@@ -438,168 +398,12 @@ def apply_config():
                   for k, _, v in (x.partition(':') for x in str(cget('roles', 'ROLES')).split(',') if ':' in x)})
 
 
-def cfg_public():
-    g = lambda k, env='', d='': cget(k, env, d)
-    return dict(
-        fleet=dict(id=g('fleet_id', 'FLEET_CLIENT_ID'), domain=g('fleet_domain', 'FLEET_DOMAIN'), base=g('fleet_base', 'FLEET_BASE', EU_BASE), secret_set=bool(FL['secret']), pin_set=bool(FL['pin'])),
-        ha=dict(url=HA['url'], token_set=bool(HA['token']), prefix=HA['prefix'], ble=HA['ble'], grid=HA['grid'], pv=HA['pv']),
-        notify=dict(webhook_set=bool(NHOOK)), tessie=dict(token_set=bool(cget('tessie_token', 'TESSIE_TOKEN'))),
-        telegram=dict(token_set=bool(cget('telegram_token', 'TELEGRAM_TOKEN')), chat=cget('telegram_chat', 'TELEGRAM_CHAT', '')),
-        update=dict(check=update_cfg_on(), webhook=cget('update_webhook', 'UPDATE_WEBHOOK', ''), token_set=bool(cget('update_token', 'UPDATE_TOKEN', '')), private=APP_VERSION.endswith('-private')),
-        display=dict(app_url=APPURL, price_grid=cget('price_grid', 'PRICE_GRID', ''), currency=CURRENCY, ampwhere_country=cget('ampwhere_country', 'AMPWHERE_COUNTRY', 'auto'), tesla_renders=str(cget('tesla_renders', 'TESLA_RENDERS', '1')).lower() in ('1', 'true', 'yes', 'on'), ampwhere=str(cget('ampwhere', 'AMPWHERE', '1')).strip().lower() in ('1', 'true', 'yes', 'on'), ice_l100=cget('ice_l100', 'ICE_L100', ''), fuel_type=fuel_conf()['type'], fuel_price=cget('fuel_price', 'FUEL_PRICE', ''), fuel_country=fuel_conf()['country'], teslamate=LINKS['teslamate'], grafana=LINKS['grafana']),
-        inet=dict(on=str(cget('inet_on', 'INET_ON', '0')).lower() in ('1', 'true'), mode=cget('inet_mode', 'INET_MODE', 'duckdns'), own_domain=cget('inet_domain', 'INET_DOMAIN', ''), domain=cget('duck_domain', 'DUCK_DOMAIN', ''), token_set=bool(cget('duck_token', 'DUCK_TOKEN', '')),
-                  staging=str(cget('inet_staging', 'INET_STAGING', '0')).lower() in ('1', 'true'), email=cget('inet_email', 'INET_EMAIL', ''), allowed_hosts=cget('allowed_hosts', 'ALLOWED_HOSTS', '')),
-        access=dict(team=ACCESS['team'], aud=ACCESS['aud'], email=ACCESS['email'], roles=str(cget('roles', 'ROLES')), password_set=bool(AUTH['pw'])))
 
 
-def cfg_update(b):
-    errs = []
-    new = dict(CFG)
-    if 'update_webhook' in b:                          # idem pentru tokenul updater-ului
-        nw = str(b['update_webhook'] or '').strip()
-        if nw and nw != str(cget('update_webhook', 'UPDATE_WEBHOOK', '')) and cget('update_token', 'UPDATE_TOKEN', '') and not str(b.get('update_token') or '').strip():
-            errs.append('Ai schimbat adresa updater-ului: introdu din nou și tokenul.')
-    if 'ha_url' in b:                                  # tokenul HA nu trebuie sa ajunga la un alt server fara sa-l introduci din nou
-        nu = str(b['ha_url'] or '').strip().rstrip('/')
-        if nu and nu != str(HA['url']).rstrip('/') and HA['token'] and not str(b.get('ha_token') or '').strip():
-            errs.append('Ai schimbat adresa Home Assistant: introdu din nou și tokenul de acces (nu îl trimit către o adresă nouă fără să-l reconfirmi).')
-    for k in CFG_KEYS:
-        if k not in b:
-            continue
-        v = b[k]
-        v = '' if v is None else (str(v).strip() if not isinstance(v, bool) else ('1' if v else '0'))
-        if k in CFG_SECRETS and v == '':
-            continue                                   # camp secret lasat gol = pastreaza
-        if v == '__clear__':
-            new.pop(k, None)
-            continue
-        if k in ('ha_url', 'link_tm', 'link_gf', 'app_url', 'update_webhook') and v and not v.startswith(('http://', 'https://')):
-            errs.append('%s trebuie să înceapă cu http:// sau https://' % k)
-        if k == 'notify_webhook' and not v.startswith(('http://', 'https://')):
-            errs.append('webhook invalid')
-        if k == 'fleet_domain' and ('/' in v or ' ' in v):
-            errs.append('domeniul se scrie fără https:// și fără /')
-        if k in ('ice_l100', 'fuel_price') and v:
-            try:
-                x = float(v.replace(',', '.'))
-                if not (0 <= x <= (60 if k == 'ice_l100' else 1000)):
-                    raise ValueError
-                v = v.replace(',', '.')
-            except ValueError:
-                errs.append('valoare invalidă pentru %s' % k)
-        if k == 'telegram_chat' and v and not re.fullmatch(r'-?\d{3,20}|@\w{4,40}', v):
-            errs.append('chat Telegram: număr (ex. 123456789 sau -100123…) sau @canal')
-        if k == 'telegram_token' and v and v != '__clear__' and not re.fullmatch(r'\d{6,12}:[\w-]{20,60}', v):
-            errs.append('token Telegram invalid (arată ca 123456789:AA…)')
-        if k == 'update_check' and v not in ('', '0', '1'):
-            errs.append('update_check invalid')
-        if k == 'fuel_type' and v not in ('', 'euro95', 'diesel', 'manual'):
-            errs.append('tip combustibil invalid')
-        if k == 'fuel_country' and v and not re.fullmatch(r'[A-Za-z -]{2,40}', v):
-            errs.append('țara se scrie cu litere (ex. Romania, Germany)')
-        if k == 'price_grid' and v:
-            try:
-                float(v.replace(',', '.'))
-                v = v.replace(',', '.')
-            except ValueError:
-                errs.append('preț invalid')
-        if k == 'pin' and len(v) < 6:
-            errs.append('PIN-ul trebuie să aibă minim 6 caractere')
-        if k == 'app_password' and len(v) < 12:
-            errs.append('parola trebuie să aibă minim 12 caractere')
-        if k == 'fleet_base' and v and v not in (EU_BASE, 'https://fleet-api.prd.na.vn.cloud.tesla.com', 'https://fleet-api.prd.cn.vn.cloud.tesla.cn'):
-            errs.append('regiune invalidă')
-        if k in ('inet_on', 'inet_staging') and v not in ('', '0', '1'):
-            errs.append('%s invalid' % k)
-        if k == 'inet_mode' and v not in ('', 'duckdns', 'own'):
-            errs.append('mod invalid')
-        if k == 'inet_domain' and v and v != '__clear__':
-            v = re.sub(r'^https?://', '', v.strip().lower()).split('/')[0].split(':')[0].strip('.')
-            if not re.fullmatch(r'([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}', v) or re.fullmatch(r'[0-9.]+', v):
-                errs.append('domeniu invalid: scrie numele complet, fără https:// (ex. casa.go.ro)')
-        if k == 'duck_domain' and v and v != '__clear__':
-            v = re.sub(r'^https?://', '', v.strip().lower()).strip('/')
-            v = v[:-len('.duckdns.org')] if v.endswith('.duckdns.org') else v
-            if not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,62}', v):
-                errs.append('DuckDNS: scrie doar numele subdomeniului (ex. masina pentru masina.duckdns.org)')
-        if k == 'duck_token' and v and v != '__clear__' and not re.fullmatch(r'[0-9a-fA-F-]{30,40}', v):
-            errs.append('token DuckDNS invalid (arată ca xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx)')
-        if k == 'inet_email' and v and v != '__clear__' and not re.fullmatch(r'[^@\s]{1,64}@[^@\s]{1,200}\.[A-Za-z]{2,}', v):
-            errs.append('e-mail invalid')
-        if k == 'allowed_hosts' and v and v != '__clear__':
-            hosts = [x.strip().lower() for x in re.split(r'[,\s;]+', v) if x.strip()]
-            if any(not re.fullmatch(r'[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?', x) for x in hosts):
-                errs.append('adrese permise: nume de domenii separate prin virgulă, fără https:// și fără port')
-            v = ','.join(hosts)
-        if k == 'ampwhere_country' and v and v != '__clear__':
-            parts = [x.strip().lower() for x in re.split(r'[,\s;]+', v) if x.strip()]
-            if parts != ['auto'] and any(x not in ('ro', 'bg', 'lt', 'gr', 'hu', 'cz', 'sk', 'hr', 'si', 'it', 'cy', 'md', 'tr', 'rs') for x in parts):
-                errs.append('țări AmpWhere: auto sau coduri precum ro,hu')
-            v = ','.join(parts)
-        if k == 'tesla_renders' and v not in ('', '0', '1'):
-            errs.append('tesla_renders invalid')
-        if k == 'roles' and v and any((':' not in x or x.split(':')[1].strip() not in ('admin', 'family', 'viewer')) for x in v.split(',')):
-            errs.append('roluri: email:family,email2:viewer')
-        if len(v) > 600:
-            errs.append('%s prea lung' % k)
-        new[k] = v
-    if str(new.get('inet_on', '')) == '1' and not (new.get('app_password') or os.environ.get('APP_PASSWORD', '')):
-        errs.append('Setează întâi o parolă pentru acces din internet (mai sus) — fără ea aplicația nu se expune pe internet')
-    if errs:
-        return False, '; '.join(errs)
-    CFG.clear()
-    CFG.update(new)
-    cfg_save()
-    apply_config()
-    if INET:
-        threading.Thread(target=INET.apply, daemon=True).start()          # porneste / opreste HTTPS-ul si actualizarea DuckDNS dupa schimbarea setarilor
-    if fuel_conf()['type'] != 'manual':
-        threading.Thread(target=fuel_fetch, daemon=True).start()          # pret nou imediat dupa schimbarea tipului/tarii
-    return True, ''
 
 
-def ha_entities():
-    """Senzori de putere (W) din HA + sugestii automate pentru importul din retea si productia fotovoltaica."""
-    c, r = ha_req('GET', '/api/states', timeout=15)
-    if c != 200 or not isinstance(r, list):
-        return dict(ok=False, msg='HA a răspuns %s' % c, entities=[])
-    ents = []
-    for x in r:
-        eid = x.get('entity_id', '')
-        at = x.get('attributes') or {}
-        if eid.startswith('sensor.') and at.get('unit_of_measurement') == 'W':
-            ents.append(dict(id=eid, name=at.get('friendly_name') or eid, state=x.get('state')))
-    def best(pats, bad=()):
-        sc = []
-        for e in ents:
-            t = (e['id'] + ' ' + e['name']).lower()
-            if any(b in t for b in bad):
-                continue
-            pts = sum(1 for pat in pats if re.search(pat, t))
-            if pts:
-                sc.append((pts, -len(e['id']), e['id']))
-        return max(sc)[2] if sc else ''
-    return dict(ok=True, entities=sorted(ents, key=lambda e: e['id'])[:600],
-                grid=best([r'grid', r'import', r'retea|rețea|reteaua', r'power'], bad=('export', 'l1_', 'l2_', 'l3_', 'ct1', 'frequency', 'voltage')),
-                pv=best([r'pv', r'solar|fotovolt', r'power'], bad=('pv1', 'pv2', 'pv3', 'pv4', 'today', 'total', 'voltage', 'current', 'battery', 'grid', 'forecast', 'solcast', 'helios', 'estimat', 'power_production', 'next_')))
 
 
-def cfg_test(what):
-    if what == 'ha':
-        if not ha_ok():
-            return dict(ok=False, msg='Home Assistant nu e configurat.')
-        try:
-            c, r = ha_req('GET', '/api/', timeout=6)
-        except Exception as e:  # noqa
-            return dict(ok=False, msg='Nu mă pot conecta: %s' % e)
-        if c != 200:
-            return dict(ok=False, msg='HA a răspuns %s (token invalid?).' % c)
-        st = ha_state('binary_sensor.%s_status' % HA['prefix'])
-        ble = 'ESP32 BLE conectat la mașină' if st and st.get('state') == 'on' else ('ESP32 găsit, dar nu e conectat la mașină' if st else 'entitățile BLE nu există (verifică prefixul)')
-        return dict(ok=True, msg='Conectat la Home Assistant. %s.' % ble)
-    if what == 'notify':
-        return dict(ok=True, msg='Trimis.' if notify('test', '🔔 Test notificare', 'Notificările din aplicația Tesla funcționează.') else 'Salvat doar în istoric (nu e configurat webhook-ul).')
-    return dict(ok=False, msg='necunoscut')
 
 
 # ---------------------------------------------------------------- Profiler (flux live Fleet Telemetry: 200+ semnale, pe sesiuni scurte)
@@ -1055,13 +859,15 @@ class H(BaseHTTPRequestHandler):
                 return self.send_json(dict(error='auth'), 401)
             return self.page(401, login_html(self.lang()))
         try:
-            if self.role == 'viewer' and p.startswith('/api/') and not viewer_may_get(p):
-                return self.send_json(dict(error='forbidden', reason='Nu ai permisiunea pentru această pagină (rol: viewer).'), 403)
+            r = route_lookup('GET', p)
+            deny = authz.gate(self.role, 'GET', p, None if DEMO_ONLY else (r[1] if r else None), VIEWER_GET_OK, FAMILY_OK)       # decizia de rol: core/authz.py (aceeasi functie pe care o masoara modul umbra)
+            if deny:
+                return self.send_json(*deny)
             if p == '/api/health':
                 db = True if DEMO_ONLY else (has_cars() is not None)
                 if not self.authed():                         # fara autentificare: doar starea (healthcheck-ul Docker), fara versiune/fire de executie
                     return self.send_json(dict(ok=db, db=db), 200 if db else 503)
-                return self.send_json(dict(ok=db, db=db, version=APP_VERSION, mqtt=(MQ_STATE['up'] if MQ['host'] else None), threads={k: t.is_alive() for k, t in THREADS.items()}, modules=dict(loaded=len(FEATURES), failed=FEATURES_FAILED), authz_shadow=dict(authz.SHADOW), context_undeclared=APPCTX.report()), 200 if db else 503)
+                return self.send_json(dict(ok=db, db=db, version=APP_VERSION, mqtt=(MQ_STATE['up'] if MQ['host'] else None), threads={k: t.is_alive() for k, t in THREADS.items()}, modules=dict(loaded=len(FEATURES), failed=FEATURES_FAILED), authz_shadow=dict(authz.SHADOW), context_undeclared=APPCTX.report(), db_pool=dict(_core_pg.STATS, on=_core_pg.POOL_ON, idle=len(_core_pg._IDLE))), 200 if db else 503)
             if p == '/api/state':
                 d = api_state()
                 d['role'] = self.role
@@ -1084,15 +890,12 @@ class H(BaseHTTPRequestHandler):
             if p == '/api/fleet/status':
                 return self.send_json(fleet_status())
             if p == '/api/fleet/login':
-                if self.role != 'admin':
-                    return self.send_json(dict(error='Doar administratorul poate conecta contul Tesla.'), 403)
                 if not (FL['cid'] and FL['domain']):
                     return self.send_json(dict(error='Fleet API nu e configurat.'), 400)
                 self.send_response(302)
                 self.send_header('Location', login_url())
                 self.end_headers()
                 return
-            r = route_lookup('GET', p)
             if r:
                 return self.run_route(r, a)
             if p.startswith('/api/'):
@@ -1152,7 +955,7 @@ class H(BaseHTTPRequestHandler):
             if r and not r[1]['pin']:
                 return self.run_route(r, body)
             if self.role == 'viewer':
-                return self.send_json(dict(ok=False, reason='Nu ai permisiunea pentru această acțiune (rol: viewer).'), 403)
+                return self.send_json(*authz.gate(self.role, 'POST', u.path, r[1] if r else None, VIEWER_GET_OK, FAMILY_OK))
             # Actualizarea din aplicatie merge si cat timp nu ai setat inca un PIN (administratorul e deja verificat mai sus); cu PIN setat se cere ca oricare alta comanda.
             pin_free = u.path in ('/api/update/check', '/api/update/apply') and not FL['pin'] and self.role == 'admin'
             pok, why, pcode = (True, '', 200) if pin_free else self.pin_check()
@@ -1161,8 +964,9 @@ class H(BaseHTTPRequestHandler):
             if r and r[1]['pin']:
                 return self.run_route(r, body)
             # cale necunoscuta: rolurile mai mici decat admin primesc 403 inaintea lui 404 (ca inainte de mutarea rutelor in features/legacy_api.py)
-            if self.role != 'admin':
-                return self.send_json(dict(ok=False, reason='Nu ai permisiunea pentru această acțiune (rol: %s).' % self.role), 403)
+            deny = authz.gate(self.role, 'POST', u.path, None, VIEWER_GET_OK, FAMILY_OK)
+            if deny:
+                return self.send_json(*deny)
         except ValueError as e:
             return self.send_json(dict(ok=False, reason='Cerere invalidă: %s' % e), 400)
         except NotFound:
@@ -1177,128 +981,20 @@ class H(BaseHTTPRequestHandler):
             return self.send_json(dict(ok=False, reason='Eroare internă (detalii în jurnalul aplicației).'), 500)
         return self.send_json(dict(error='not found'), 404)
 
+
     def stream(self, group=None):
-        group = CLIENTS if group is None else group
-        qu = queue.Queue(maxsize=500)
-        with CLOCK:
-            if len(CLIENTS) + len(PF['clients']) >= int(os.environ.get('MAX_SSE', '60')):
-                self.send_response(503)
-                self.send_header('Content-Length', '0')
-                self.end_headers()
-                return
-            group.add(qu)
-        self.send_response(200)
-        self.send_header('Content-Type', 'text/event-stream')
-        self.send_header('Cache-Control', 'no-store')
-        self.send_header('X-Accel-Buffering', 'no')
-        self.end_headers()
-        try:
-            self.wfile.write(b'retry: 3000\n\n')
-            self.wfile.flush()
-            while True:
-                try:
-                    m = qu.get(timeout=15)
-                    self.wfile.write(b'data: ' + json.dumps(m).encode() + b'\n\n')
-                except queue.Empty:
-                    self.wfile.write(b': ping\n\n')
-                self.wfile.flush()
-        except Exception:
-            pass
-        finally:
-            with CLOCK:
-                group.discard(qu)
+        return _core_sse.stream(self, group)
 
     def static(self, p, a=None):
-        if p in ('/', ''):
-            p = '/index.html'
-        f = os.path.normpath(os.path.join(STATIC, p.lstrip('/')))
-        if p == '/car.png':
-            f = car_photo() or car_top((a or {}).get('m'), (a or {}).get('c')) or os.path.join(STATIC, 'car-default.svg')
-        elif not (f == STATIC or f.startswith(STATIC + os.sep)):
-            f = ''
-        if not f or not os.path.isfile(f):
-            self.send_response(404)
-            self.end_headers()
-            return
-        ct = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml',
-              '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.webp': 'image/webp'}.get(os.path.splitext(f)[1], 'application/octet-stream')
-        b = open(f, 'rb').read()
-        if p == '/car.png' and f.endswith('.svg'):
-            b = car_default_svg(b, (a or {}).get('c'))
-        cc = 'no-cache'
-        if os.path.basename(f) == 'index.html':          # scripturile/stilurile primesc ?v=<amprenta>: un telefon cu o copie veche in memorie nu le mai poate refolosi
-            v = static_build()
-            b = re.sub(rb'(src|href)="((?!https?:|/)[\w./-]+\.(?:js|css))"', lambda m: m.group(1) + b'="' + m.group(2) + b'?v=' + v.encode() + b'"', b)
-            cc = 'no-store'
-        elif p != '/car.png' and (a or {}).get('v') == static_build():
-            cc = 'public, max-age=31536000, immutable'       # adresa poarta amprenta curenta: continutul ei nu se mai schimba, deci browserul nu mai intreaba deloc
-        b, enc, etag = static_encode(b, ct, self.headers.get('Accept-Encoding', ''))
-        if self.headers.get('If-None-Match') and etag in [x.strip() for x in self.headers.get('If-None-Match').split(',')]:
-            self.send_response(304)                          # copia din browser e buna: fara corp
-            self.send_header('ETag', etag)
-            self.send_header('Cache-Control', cc)
-            self.end_headers()
-            return
-        self.send_response(200)
-        self.send_header('Content-Type', ct)
-        self.send_header('Cache-Control', cc)
-        self.send_header('ETag', etag)
-        self.send_header('Vary', 'Accept-Encoding')
-        if enc:
-            self.send_header('Content-Encoding', enc)
-        for k, v in SEC_HEADERS:
-            self.send_header(k, v)
-        self.send_header('Content-Length', str(len(b)))
-        self.end_headers()
-        self.wfile.write(b)
+        return _core_static.serve_static(self, p, a)
 
 
-class PublicH(BaseHTTPRequestHandler):
-    """Singurul lucru expus public (prin tunel): cheia publica Tesla + callback-ul OAuth. Nimic altceva."""
-    protocol_version = 'HTTP/1.0'
-    timeout = 30
 
-    def log_message(self, *a):
-        pass
 
-    def out(self, code, body, ct='text/plain; charset=utf-8', csp=None):
-        b = body if isinstance(body, bytes) else body.encode()
-        self.send_response(code)
-        self.send_header('Content-Type', ct)
-        self.send_header('Content-Length', str(len(b)))
-        self.send_header('Cache-Control', 'no-store')
-        self.send_header('X-Content-Type-Options', 'nosniff')
-        self.send_header('Content-Security-Policy', csp or "default-src 'none'; style-src 'unsafe-inline'")
-        self.end_headers()
-        self.wfile.write(b)
-
-    def do_GET(self):
-        u = urlparse(self.path)
-        if u.path == '/.well-known/appspecific/com.tesla.3p.public-key.pem' and os.path.isfile(KEYPUB):
-            return self.out(200, open(KEYPUB, 'rb').read(), 'application/x-pem-file')
-        if u.path == '/auth/callback':
-            a = {k: v[0] for k, v in parse_qs(u.query).items()}
-            if a.get('code') and a.get('state'):
-                ok, msg = oauth_callback(a['code'], a['state'])
-            else:
-                ok, msg = False, a.get('error_description') or a.get('error') or 'Lipseste codul de autorizare.'
-            msg = html_mod.escape(msg)
-            html = ('<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">'
-                    '<body style="font-family:system-ui;background:#0b0d10;color:#eceff3;padding:40px;text-align:center">'
-                    '<h2>%s %s</h2><p style="color:#8f99a4">Poti inchide pagina si reveni in aplicatie.</p>' % ('&#10003;' if ok else '&#9888;', msg))
-            return self.out(200 if ok else 400, html, 'text/html; charset=utf-8')
-        for fn in list(PUBLIC_ROUTES):
-            try:
-                r = fn(self, u.path, {k: v[0] for k, v in parse_qs(u.query).items()})
-            except Exception as e:  # noqa
-                log('ruta publica: %s' % e)
-                return self.out(500, 'eroare')
-            if r:
-                return self.out(*r)
-        return self.out(404, 'not found')
-
-    def do_POST(self):
-        return self.out(405, 'method not allowed')
+import core.public as _core_public                    # noqa: E402
+_core_public.S = sys.modules[__name__]
+from core.public import PUBLIC, PublicH, public_restart, serve_public    # noqa: E402,F401  (mutate in core/public.py; re-exportate)
+from core.tlsserver import TlsServer                  # noqa: E402,F401  (mutat in core/tlsserver.py; re-exportat)
 
 
 class HS(H):
@@ -1344,90 +1040,8 @@ class HS(H):
         return H.do_GET(self)
 
 
-class TlsServer(ThreadingHTTPServer):
-    """Server HTTPS pentru internet: handshake-ul TLS se face in firul conexiunii (cu timeout), nu in bucla de accept, si numarul de conexiuni simultane e limitat."""
-    daemon_threads = True
-    request_queue_size = 64
-    max_conn = 80
-
-    def __init__(self, addr, handler, holder):
-        super().__init__(addr, handler)
-        self.holder = holder
-        self.sem = threading.BoundedSemaphore(self.max_conn)
-
-    def process_request(self, request, client_address):
-        if not self.sem.acquire(blocking=False):
-            return self.shutdown_request(request)                       # prea multe conexiuni deschise: refuzam
-        try:
-            super().process_request(request, client_address)
-        except Exception:  # noqa
-            self.sem.release()
-            raise
-
-    def finish_request(self, request, client_address):
-        try:
-            request.settimeout(15)
-            tls = self.holder.ctx.wrap_socket(request, server_side=True)
-        except Exception:  # noqa
-            self.sem.release()
-            return                                                      # handshake esuat (client vechi, scanner...): nimic de raportat
-        try:
-            if tls.selected_alpn_protocol() == 'acme-tls/1' or getattr(self.holder, 'challenge_only', False):
-                return                                                  # validare Let's Encrypt (TLS-ALPN-01) sau emitere in curs: handshake-ul a fost tot raspunsul, aplicatia nu se serveste
-            self.RequestHandlerClass(tls, client_address, self)
-        finally:
-            try:
-                self.linger_close(tls)
-            finally:
-                self.sem.release()
-
-    @staticmethod
-    def linger_close(tls):
-        """Inchidere "cu asteptare": FIN dupa raspuns, apoi golim ce mai trimite clientul (de ex. corpul unui POST respins devreme cu 401/403/421) si abia apoi inchidem. Fara asta, date
-        necitite la close() fac TCP sa trimita RST si clientul poate pierde raspunsul."""
-        try:
-            tls.shutdown(socket.SHUT_WR)
-            tls.settimeout(1.0)
-            left = 262144
-            while left > 0:
-                c = tls.recv(8192)
-                if not c:
-                    break
-                left -= len(c)
-        except (OSError, ssl.SSLError):
-            pass
-        finally:
-            try:
-                tls.close()
-            except OSError:
-                pass
 
 
-PUBLIC = dict(srv=None, mode='http')
-
-
-def serve_public():
-    """Portul public: HTTP simplu cu rutele publice (implicit) sau HTTPS cu aplicatia intreaga, daca features.inet are un certificat gata (public_restart() il reporneste in celalalt mod)."""
-    port = int(os.environ.get('PUBLIC_PORT', '4101'))
-    PUBLIC['stop'] = False
-    while not PUBLIC.get('stop'):
-        holder = INET_TLS if (INET_TLS is not None and getattr(INET_TLS, 'ctx', None) is not None) else None
-        srv = TlsServer(('0.0.0.0', port), HS, holder) if holder else ThreadingHTTPServer(('0.0.0.0', port), PublicH)
-        PUBLIC.update(srv=srv, mode='tls' if holder else 'http')
-        log('port public %d: %s' % (port, 'HTTPS (acces direct din internet)' if holder else 'HTTP (rute publice)'), flush=True)
-        try:
-            srv.serve_forever()
-        finally:
-            srv.server_close()
-        if not PUBLIC.get('stop'):
-            time.sleep(0.3)
-
-
-def public_restart():
-    """Opreste listenerul public; serve_public() il porneste din nou in modul potrivit (HTTP / HTTPS)."""
-    s = PUBLIC.get('srv')
-    if s:
-        threading.Thread(target=s.shutdown, daemon=True).start()
 
 
 cfg_load()

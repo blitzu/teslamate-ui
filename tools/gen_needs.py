@@ -2,19 +2,19 @@
 """Scaneaza features/*.py si scrie in fiecare modul NEEDS (nume citite din server) si PROVIDES (nume puse pe server), inaintea lui `def init(`.
     python tools/gen_needs.py          # actualizeaza fisierele
     python tools/gen_needs.py --check  # nu scrie; iese cu 1 daca vreo declaratie nu e la zi (folosit si de tests/test_context.py)
-Detectat: `S.x`, `self.S.x`, `getattr/hasattr(S, 'x')`, `S.x = ...`; `EXPORTS` (profiler etc.) intra automat la PROVIDES la rulare."""
+Detectat: `ctx.x`, `self.ctx.x`, `getattr/hasattr(ctx, 'x')`, `ctx.x = ...` (in features/; `S` = vechiul nume, inca recunoscut); `EXPORTS` (profiler etc.) intra automat la PROVIDES la rulare."""
 import ast
 import os
 import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SKIP = {'__init__', 'store', 'acme', 'tls', 'fx'}          # fara init(S) sau care nu citesc din server
+SKIP = {'__init__', 'store', 'acme', 'tls', 'fx'}          # fara init(ctx) sau care nu citesc din server
 BEGIN, END = '# --- dependente (tools/gen_needs.py) ---', '# --- /dependente ---'
 
 
 def is_S(node):
-    return (isinstance(node, ast.Name) and node.id == 'S') or (isinstance(node, ast.Attribute) and node.attr == 'S' and isinstance(node.value, ast.Name) and node.value.id == 'self')
+    return (isinstance(node, ast.Name) and node.id in ('ctx', 'S')) or (isinstance(node, ast.Attribute) and node.attr in ('ctx', 'S') and isinstance(node.value, ast.Name) and node.value.id == 'self')
 
 
 def scan(src):

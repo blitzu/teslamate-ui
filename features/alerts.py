@@ -60,8 +60,8 @@ def in_quiet(q, now):
 
 
 class Engine:
-    def __init__(self, S):
-        self.S = S
+    def __init__(self, ctx):
+        self.ctx = ctx
         self.since = {}
         self.fired = {}
         self.rain_checked = {}
@@ -77,10 +77,10 @@ class Engine:
         if k in self.active or k not in self.swept:
             self.active.discard(k)
             self.swept.add(k)
-            self.S.notify_clear('tesla_alert_%s' % key, 'alert')
+            self.ctx.notify_clear('tesla_alert_%s' % key, 'alert')
 
     def cfg(self):
-        return merged(self.S.OWN.kv_get('alerts_cfg', {}))
+        return merged(self.ctx.OWN.kv_get('alerts_cfg', {}))
 
     def cool(self, key, now):
         last = self.fired.get(key)
@@ -90,7 +90,7 @@ class Engine:
         return True
 
     def fire(self, key, title, msg, car=1, now_dt=None, cfg=None):
-        S = self.S
+        ctx = self.ctx
         cfg = cfg or self.cfg()
         sev = SEVERITY.get(key.split(':')[0], 'normal')
         full = '%s:%s' % (key.split(':')[0], car)
@@ -100,17 +100,17 @@ class Engine:
         if quiet and sev != 'critical':
             if full not in self.held:
                 self.held.add(full)
-                S.OWN.run('insert into alerts_log(ts, car, key, severity, title, msg) values(?,?,?,?,?,?)', (time.time(), car, key.split(':')[0], sev, title, msg))
+                ctx.OWN.run('insert into alerts_log(ts, car, key, severity, title, msg) values(?,?,?,?,?,?)', (time.time(), car, key.split(':')[0], sev, title, msg))
             # cooldown-ul nu trebuie "consumat" de o alerta netrimisa: reincercam peste ~10 min, cand orele de liniste s-ar putea sa se fi terminat
             self.fired[full] = (self.now or time.time()) - COOLDOWN.get(key.split(':')[0], 3600) + 600
             return False
         if full not in self.held:
-            S.OWN.run('insert into alerts_log(ts, car, key, severity, title, msg) values(?,?,?,?,?,?)', (time.time(), car, key.split(':')[0], sev, title, msg))
+            ctx.OWN.run('insert into alerts_log(ts, car, key, severity, title, msg) values(?,?,?,?,?,?)', (time.time(), car, key.split(':')[0], sev, title, msg))
         self.held.discard(full)
         data = dict(tag='tesla_alert_%s' % key.split(':')[0])               # aceeasi alerta o inlocuieste pe cea veche si poate fi stearsa cand trece cauza
-        if S.app_link('alert'):
-            data['url'] = S.app_link('alert')
-        S.notify('alert', title, msg, data)
+        if ctx.app_link('alert'):
+            data['url'] = ctx.app_link('alert')
+        ctx.notify('alert', title, msg, data)
         self.active.add((key.split(':')[0], car))
         self.swept.add((key.split(':')[0], car))
         return True
@@ -122,11 +122,11 @@ class Engine:
             return
         now = self.now = time.time()
         if key == 'charging_state' and cfg['charge_stopped']['on'] and old == 'Charging' and new in ('Stopped', 'NoPower'):
-            live = self.S.LIVE.get(car, {})
+            live = self.ctx.LIVE.get(car, {})
             soc, lim = live.get('battery_level'), live.get('charge_limit_soc')
             if soc is not None and lim and soc >= lim - 1:
                 return                                                       # a atins limita: e normal
-            recent_cmd = self.S.OWN.one("select 1 x from cmd_log where name in ('charge_stop','charging_amps','sched_charging') and ts > ? limit 1", (now - 300,))
+            recent_cmd = self.ctx.OWN.one("select 1 x from cmd_log where name in ('charge_stop','charging_amps','sched_charging') and ts > ? limit 1", (now - 300,))
             if recent_cmd:
                 return                                                       # tocmai ai oprit-o tu / o regula
             if self.cool('charge_stopped:%s' % car, now):
@@ -148,7 +148,7 @@ class Engine:
             return
         now = self.now = now or time.time()
         now_dt = now_dt or dt.datetime.now()
-        for car, live in list(self.S.LIVE.items()):
+        for car, live in list(self.ctx.LIVE.items()):
             self.check_plugged(car, live, cfg, now, now_dt)
             self.check_night(car, live, cfg, now, now_dt)
             self.check_tpms(car, live, cfg, now, now_dt)
@@ -166,7 +166,7 @@ class Engine:
             if not bad:
                 self.resolve('plugged_not_charging', car)
             return
-        if self.S.OWN.one("select 1 x from cmd_log where name in ('charge_stop','charging_amps','sched_charging') and ts > ? limit 1", (now - 6 * 3600,)):
+        if self.ctx.OWN.one("select 1 x from cmd_log where name in ('charge_stop','charging_amps','sched_charging') and ts > ? limit 1", (now - 6 * 3600,)):
             self.since.pop(k, None)
             return                                                           # ai oprit-o tu (sau o regula) de curand: nu e o defectiune
         t0 = self.since.setdefault(k, now)
@@ -218,11 +218,11 @@ class Engine:
         if lat is None or lon is None:
             return
         try:
-            r = json.loads(self.S._get_text('https://api.open-meteo.com/v1/forecast?latitude=%.1f&longitude=%.1f&current=precipitation&hourly=precipitation&forecast_hours=2' % (lat, lon), 15))
+            r = json.loads(self.ctx._get_text('https://api.open-meteo.com/v1/forecast?latitude=%.1f&longitude=%.1f&current=precipitation&hourly=precipitation&forecast_hours=2' % (lat, lon), 15))
             now_p = float((r.get('current') or {}).get('precipitation') or 0)
             soon = max([float(x or 0) for x in (r.get('hourly') or {}).get('precipitation', [])] or [0])
         except Exception as e:  # noqa
-            self.S.log('alerta ploaie: %s' % e)
+            self.ctx.log('alerta ploaie: %s' % e)
             return
         if now_p > 0.1 or soon > 0.3:
             if self.fire('rain_window', '🌧️ Plouă (sau urmează) și un geam e deschis', ('Plouă acum' if now_p > 0.1 else 'Ploaie în următoarele 2 ore') + ' la locația mașinii.', car, now_dt, cfg):
@@ -235,15 +235,15 @@ PROVIDES = ('ALERTS',)
 # --- /dependente ---
 
 
-def init(S):
-    S.OWN.migrate('alerts', [
+def init(ctx):
+    ctx.OWN.migrate('alerts', [
         'create table alerts_log (id integer primary key, ts real not null, car integer, key text not null, severity text, title text, msg text)',
         'create index alerts_log_ts on alerts_log(ts)',
     ])
-    E = Engine(S)
-    S.ALERTS = E
-    S.KIND_ROUTE['alert'] = '#/alerts'
-    S.MQTT_HOOKS.append(E.on_mqtt)
+    E = Engine(ctx)
+    ctx.ALERTS = E
+    ctx.KIND_ROUTE['alert'] = '#/alerts'
+    ctx.MQTT_HOOKS.append(E.on_mqtt)
 
     def loop():
         time.sleep(30)
@@ -251,27 +251,27 @@ def init(S):
             try:
                 E.tick()
             except Exception as e:  # noqa
-                S.log('alerte: %s' % e)
+                ctx.log('alerte: %s' % e)
             time.sleep(30)
 
-    S.BG_TASKS.append(loop)
+    ctx.BG_TASKS.append(loop)
 
-    @S.route('GET', '/api/alerts/config')
+    @ctx.route('GET', '/api/alerts/config')
     def get_cfg(h, a):
         return dict(config=E.cfg(), defaults=DEFAULT)
 
-    @S.route('POST', '/api/alerts/config', pin=True, role='admin')
+    @ctx.route('POST', '/api/alerts/config', pin=True, role='admin')
     def set_cfg(h, body):
         cfg = clean(body)
-        S.OWN.kv_set('alerts_cfg', cfg)
+        ctx.OWN.kv_set('alerts_cfg', cfg)
         return dict(ok=True, config=cfg)
 
-    @S.route('GET', '/api/alerts/log')
+    @ctx.route('GET', '/api/alerts/log')
     def log_api(h, a):
         days = max(1, min(int(a.get('days', 30)), 365))
-        return S.OWN.rows('select ts, car, key, severity, title, msg from alerts_log where ts >= ? order by ts desc limit 200', (time.time() - days * 86400,))
+        return ctx.OWN.rows('select ts, car, key, severity, title, msg from alerts_log where ts >= ? order by ts desc limit 200', (time.time() - days * 86400,))
 
-    @S.route('POST', '/api/alerts/test', pin=True, role='admin')
+    @ctx.route('POST', '/api/alerts/test', pin=True, role='admin')
     def test(h, body):
         cfg = E.cfg()
         sent = E.fire('test', '🔔 Alertă de test', 'Alertele din aplicația Tesla funcționează.', 1, cfg=cfg)

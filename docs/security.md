@@ -72,7 +72,7 @@ Sessions made with the app password are bound to that password: **changing the p
 * The app container starts as root **only** to hand `data/` to an unprivileged user (uid 10001) and then drops root before doing anything else; the root filesystem is read-only, all Linux capabilities are dropped (a few are kept just for that one step), memory and process limits are set, logs rotate.
 * The private Tesla keys are mounted only in the signing proxy, never in the app container.
 * The browser gets a strict `Content-Security-Policy` (scripts only from the app itself — Leaflet and MapLibre are bundled, no CDN), `X-Content-Type-Options`, `Referrer-Policy` and `Permissions-Policy`. If you embed the app in a page or use another tile/weather host, adjust it with the `CSP` environment variable.
-* The app uses at most `DB_MAX_CONN` (8) simultaneous Postgres connections with a 20 s statement timeout, and `MAX_SSE` (60) live-stream connections, so a burst of requests cannot exhaust TeslaMate's database.
+* The app uses at most `DB_MAX_CONN` (8) simultaneous Postgres connections with a 20 s statement timeout, and `MAX_SSE` (60) live-stream connections, so a burst of requests cannot exhaust TeslaMate's database. Connections are reused through a small pool (idle ones are dropped after `PG_POOL_IDLE`, 60 s); `PG_POOL=0` goes back to one connection per query.
 * `/api/health` reports the database state; Docker's `HEALTHCHECK` uses it. Background threads (MQTT, automations, profiler watch, fuel price, public listener) are restarted automatically if they crash.
 * Commands, wrong PINs and wrong passwords leave an `audit:` line (with role and address) in `docker compose logs ui`.
 * For least privilege on the database use `./scripts/create-db-user.sh` (read-only role).

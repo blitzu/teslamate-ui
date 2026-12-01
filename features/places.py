@@ -46,13 +46,13 @@ PROVIDES = ('PLACES',)
 # --- /dependente ---
 
 
-def init(S):
-    S.OWN.migrate('places', ['create table places (id integer primary key, name text not null, lat real not null, lon real not null, radius integer not null default 150, price real not null, ts real)'])
+def init(ctx):
+    ctx.OWN.migrate('places', ['create table places (id integer primary key, name text not null, lat real not null, lon real not null, radius integer not null default 150, price real not null, ts real)'])
     cache = {'t': 0, 'rows': []}
 
     def rows():
         if time.time() - cache['t'] > 30:
-            cache['rows'], cache['t'] = S.OWN.rows('select id, name, lat, lon, radius, price from places'), time.time()
+            cache['rows'], cache['t'] = ctx.OWN.rows('select id, name, lat, lon, radius, price from places'), time.time()
         return cache['rows']
 
     class Places:
@@ -61,24 +61,24 @@ def init(S):
                 return None
             return nearest(rows(), float(lat), float(lon))
 
-    S.PLACES = Places()
+    ctx.PLACES = Places()
 
-    @S.route('GET', '/api/places')
+    @ctx.route('GET', '/api/places')
     def listing(h, a):
-        return dict(places=S.OWN.rows('select id, name, lat, lon, radius, price from places order by name collate nocase'))
+        return dict(places=ctx.OWN.rows('select id, name, lat, lon, radius, price from places order by name collate nocase'))
 
-    @S.route('POST', '/api/places/save', pin=True, role='user')
+    @ctx.route('POST', '/api/places/save', pin=True, role='user')
     def save(h, b):
         p = clean(b)
         if b.get('id'):
-            S.OWN.run('update places set name=?, lat=?, lon=?, radius=?, price=?, ts=? where id=?', (p['name'], p['lat'], p['lon'], p['radius'], p['price'], time.time(), int(b['id'])))
+            ctx.OWN.run('update places set name=?, lat=?, lon=?, radius=?, price=?, ts=? where id=?', (p['name'], p['lat'], p['lon'], p['radius'], p['price'], time.time(), int(b['id'])))
         else:
-            if S.OWN.one('select count(*) n from places')['n'] >= MAX_PLACES:
+            if ctx.OWN.one('select count(*) n from places')['n'] >= MAX_PLACES:
                 raise ValueError('Maxim %d locuri salvate.' % MAX_PLACES)
-            S.OWN.run('insert into places(name, lat, lon, radius, price, ts) values(?,?,?,?,?,?)', (p['name'], p['lat'], p['lon'], p['radius'], p['price'], time.time()))
+            ctx.OWN.run('insert into places(name, lat, lon, radius, price, ts) values(?,?,?,?,?,?)', (p['name'], p['lat'], p['lon'], p['radius'], p['price'], time.time()))
         cache['t'] = 0
 
-    @S.route('POST', '/api/places/delete', pin=True, role='user')
+    @ctx.route('POST', '/api/places/delete', pin=True, role='user')
     def delete(h, b):
-        S.OWN.run('delete from places where id=?', (int(b.get('id', 0)),))
+        ctx.OWN.run('delete from places where id=?', (int(b.get('id', 0)),))
         cache['t'] = 0

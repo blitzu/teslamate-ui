@@ -108,30 +108,30 @@ PROVIDES = ('ENERGYSRC',)
 # --- /dependente ---
 
 
-def init(S):
+def init(ctx):
     lock = threading.Lock()
-    S.OWN.migrate('energysrc', ['create table src_min (t integer primary key, pv real, grid real, batt real, soc real, phi real, phib real, g real)'])
+    ctx.OWN.migrate('energysrc', ['create table src_min (t integer primary key, pv real, grid real, batt real, soc real, phi real, phib real, g real)'])
     st = dict(g=0.0, soc=None, t=0, cap=None, cap_t=0.0)
-    last = S.OWN.one('select t, g, soc from src_min order by t desc limit 1')
+    last = ctx.OWN.one('select t, g, soc from src_min order by t desc limit 1')
     if last:
         st.update(g=last['g'] or 0.0, soc=last['soc'], t=last['t'])
 
     def ents():
-        grid, pre = S.HA.get('grid') or '', ''
+        grid, pre = ctx.HA.get('grid') or '', ''
         if grid.endswith('grid_import_power'):
             pre = grid[:-len('grid_import_power')]
-        e = dict(grid=grid, pv=S.HA.get('pv') or (pre + 'pv_power' if pre else ''), batt=S.cget('ha_batt_power', 'HA_BATT_POWER', '') or (pre + 'battery_power' if pre else ''),
-                 soc=S.cget('ha_batt_soc', 'HA_BATT_SOC', '') or (pre + 'battery' if pre else ''))
-        cap = str(S.cget('ha_batt_kwh', 'HA_BATT_KWH', '') or '')
+        e = dict(grid=grid, pv=ctx.HA.get('pv') or (pre + 'pv_power' if pre else ''), batt=ctx.cget('ha_batt_power', 'HA_BATT_POWER', '') or (pre + 'battery_power' if pre else ''),
+                 soc=ctx.cget('ha_batt_soc', 'HA_BATT_SOC', '') or (pre + 'battery' if pre else ''))
+        cap = str(ctx.cget('ha_batt_kwh', 'HA_BATT_KWH', '') or '')
         e['cap'] = cap or (pre + 'battery_capacity' if pre else '')
         return e
 
     def active():
         e = ents()
-        return bool(S.ha_ok() and e['grid'] and e['pv'] and e['batt'] and e['soc'])
+        return bool(ctx.ha_ok() and e['grid'] and e['pv'] and e['batt'] and e['soc'])
 
     def sign():
-        return 1 if str(S.cget('ha_batt_sign', 'HA_BATT_SIGN', '-')).strip() == '+' else -1
+        return 1 if str(ctx.cget('ha_batt_sign', 'HA_BATT_SIGN', '-')).strip() == '+' else -1
 
     def num(x):
         try:
@@ -146,7 +146,7 @@ def init(S):
         raw = ents()['cap']
         v = num(raw)
         if v is None and raw:
-            s = S.ha_state(raw)
+            s = ctx.ha_state(raw)
             v = num(s.get('state')) if s else None
         if v and v > 0:
             st['cap'], st['cap_t'] = v, time.time()
@@ -161,7 +161,7 @@ def init(S):
             out, st['g'], st['soc'] = advance(st['g'], st['soc'], capacity(), [(t, pv, gr, b, s) for t, pv, gr, b, s in rows], sign())
             by_t = {r[0]: r for r in rows}
             recs = [(t, by_t[t][1], by_t[t][2], by_t[t][3], by_t[t][4], phi, phib, g) for t, phi, phib, g in out]
-            with S.OWN.tx() as c:
+            with ctx.OWN.tx() as c:
                 c.executemany('insert or replace into src_min(t, pv, grid, batt, soc, phi, phib, g) values(?,?,?,?,?,?,?,?)', recs)
             st['t'] = rows[-1][0]
         return len(rows)
@@ -176,7 +176,7 @@ def init(S):
         while cur < t_to:
             end = min(t_to, cur + CHUNK_S)
             a, b = dt.datetime.fromtimestamp(cur - MIN, dt.timezone.utc).replace(tzinfo=None), dt.datetime.fromtimestamp(end, dt.timezone.utc).replace(tzinfo=None)
-            ser = {k: S.ha_history(e[k], a, b) for k in ('pv', 'grid', 'batt', 'soc')}
+            ser = {k: ctx.ha_history(e[k], a, b) for k in ('pv', 'grid', 'batt', 'soc')}
             if not (ser['grid'] or ser['batt'] or ser['pv']):
                 cur = end
                 continue
@@ -199,12 +199,12 @@ def init(S):
         if now - start < 3 * MIN:
             return 0
         n = backfill(start, now - MIN)
-        if n and hasattr(S, 'RC_CACHE'):
-            S.RC_CACHE.clear()                                          # costurile reale se recalculeaza cu originea energiei
+        if n and hasattr(ctx, 'RC_CACHE'):
+            ctx.RC_CACHE.clear()                                          # costurile reale se recalculeaza cu originea energiei
         return n
 
     def prune():
-        S.OWN.run('delete from src_min where t < ?', (time.time() - KEEP_DAYS * 86400,))
+        ctx.OWN.run('delete from src_min where t < ?', (time.time() - KEEP_DAYS * 86400,))
 
     def loop():
         time.sleep(45)
@@ -224,7 +224,7 @@ def init(S):
                         bucket = {}
                     cur_min = m
                     for k in ('pv', 'grid', 'batt', 'soc'):
-                        s = S.ha_state(e[k])
+                        s = ctx.ha_state(e[k])
                         v = num(s.get('state')) if s else None
                         if v is not None:
                             bucket.setdefault(k, []).append(v)
@@ -232,7 +232,7 @@ def init(S):
                         last_prune = now
                         prune()
             except Exception as ex:  # noqa
-                S.log('origine energie:', str(ex)[:100], flush=True)
+                ctx.log('origine energie:', str(ex)[:100], flush=True)
             time.sleep(SAMPLE_S)
 
     class EnergySrc:
@@ -240,16 +240,16 @@ def init(S):
             """Fractia din energia luata de masina in [t0, t1] (UNIX) care a venit din retea (direct sau prin bateria incarcata din retea); power = [(t, kW)] ca sa
             se pondereze cu puterea masinii. None daca nu avem minutele."""
             a = int(t0 // MIN) * MIN
-            rows = S.OWN.rows('select t, phi, phib from src_min where t >= ? and t < ? order by t', (a, t1))
+            rows = ctx.OWN.rows('select t, phi, phib from src_min where t >= ? and t < ? order by t', (a, t1))
             out = weighted_share([(r['t'], r['phi'], r['phib']) for r in rows], power, max(1, int((t1 - t0) // MIN)))
             if out:
-                out['g_end'] = (S.OWN.one('select g from src_min where t < ? order by t desc limit 1', (t1,)) or {}).get('g')
+                out['g_end'] = (ctx.OWN.one('select g from src_min where t < ? order by t desc limit 1', (t1,)) or {}).get('g')
             return out
 
         def for_charge(self, cp_id, t0, t1):
             """Ca `share`, ponderat cu puterea de la incarcator a incarcarii TeslaMate `cp_id`."""
             try:
-                pw = [(dt.datetime.fromisoformat(str(r['date'])).replace(tzinfo=dt.timezone.utc).timestamp(), float(r['kw'] or 0)) for r in S.q(
+                pw = [(dt.datetime.fromisoformat(str(r['date'])).replace(tzinfo=dt.timezone.utc).timestamp(), float(r['kw'] or 0)) for r in ctx.q(
                     'select date, charger_power kw from charges where charging_process_id=%s order by date', (cp_id,))]
             except Exception:  # noqa
                 pw = None
@@ -260,16 +260,16 @@ def init(S):
             return ensure() if active() else 0
 
         def status(self):
-            first = S.OWN.one('select min(t) a, max(t) b, count(*) n from src_min') or {}
-            cur = S.OWN.one('select t, phi, phib, g, soc from src_min order by t desc limit 1')
+            first = ctx.OWN.one('select min(t) a, max(t) b, count(*) n from src_min') or {}
+            cur = ctx.OWN.one('select t, phi, phib, g, soc from src_min order by t desc limit 1')
             return dict(active=active(), minutes=first.get('n') or 0, from_=first.get('a'), to=first.get('b'), battery_grid_pct=None if not cur else round((cur['g'] or 0) * 100),
                         soc=None if not cur else cur['soc'], now_grid_pct=None if not cur or cur['phi'] is None else round(cur['phi'] * 100), entities=ents() if active() else None)
 
-    S.ENERGYSRC = EnergySrc()
+    ctx.ENERGYSRC = EnergySrc()
 
-    @S.route('GET', '/api/energysrc')
+    @ctx.route('GET', '/api/energysrc')
     def status_route(h, a):
-        return S.ENERGYSRC.status()
+        return ctx.ENERGYSRC.status()
 
-    if hasattr(S, 'BG_TASKS'):
-        S.BG_TASKS.append(loop)
+    if hasattr(ctx, 'BG_TASKS'):
+        ctx.BG_TASKS.append(loop)

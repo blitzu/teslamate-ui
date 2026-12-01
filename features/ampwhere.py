@@ -120,7 +120,7 @@ PROVIDES = ('STATION_SOURCE',)
 # --- /dependente ---
 
 
-def init(S):
+def init(ctx):
     class Amp:
         def __init__(self):
             self.snaps = {}                  # cod tara -> dict(stations, ts)
@@ -136,14 +136,14 @@ def init(S):
 
         @staticmethod
         def path(cc):
-            return os.path.join(S.DATA_DIR, 'ampwhere_%s.json' % cc)
+            return os.path.join(ctx.DATA_DIR, 'ampwhere_%s.json' % cc)
 
         def enabled(self):
-            return str(S.cget('ampwhere', 'AMPWHERE', '1')).strip().lower() in ('1', 'true', 'yes', 'on')
+            return str(ctx.cget('ampwhere', 'AMPWHERE', '1')).strip().lower() in ('1', 'true', 'yes', 'on')
 
         def fixed(self):
             """Tarile fixate prin AMPWHERE_COUNTRY ("ro,hu"); [] = auto (dupa locul incarcarii)."""
-            raw = str(S.cget('ampwhere_country', 'AMPWHERE_COUNTRY', 'auto')).lower().replace(';', ',')
+            raw = str(ctx.cget('ampwhere_country', 'AMPWHERE_COUNTRY', 'auto')).lower().replace(';', ',')
             return [c for c in (x.strip() for x in raw.split(',')) if c in COUNTRIES]
 
         def refresh(self, cc):
@@ -155,7 +155,7 @@ def init(S):
             if now < self.fail.get(cc, 0) + RETRY:
                 return bool(snap)
             try:
-                st = compact(json.loads(fetch_raw(URL % cc, 'teslamate-ui/%s (+https://github.com/blitzu/teslamate-ui; self-hosted, one snapshot per day)' % S.APP_VERSION)))
+                st = compact(json.loads(fetch_raw(URL % cc, 'teslamate-ui/%s (+https://github.com/blitzu/teslamate-ui; self-hosted, one snapshot per day)' % ctx.APP_VERSION)))
                 if not st:
                     raise ValueError('format neasteptat')
                 self.snaps[cc] = dict(stations=st, ts=now)
@@ -166,7 +166,7 @@ def init(S):
             except Exception as e:  # noqa
                 self.last_fail = now
                 self.fail[cc] = now + (RETRY_REFUSED - RETRY if getattr(e, 'code', 0) in (403, 429, 503) else 0)           # refuzat: asteptam o zi, nu o ora
-                S.log('ampwhere (%s):' % cc, str(e)[:120], flush=True)
+                ctx.log('ampwhere (%s):' % cc, str(e)[:120], flush=True)
             return bool(self.snaps.get(cc))
 
         def ready(self):
@@ -187,7 +187,7 @@ def init(S):
                     got = True
             if not got:
                 return None
-            return candidates(stations, lat, lon, min(radius, RADIUS_MAX), auto=S.provider_auto, **kw)
+            return candidates(stations, lat, lon, min(radius, RADIUS_MAX), auto=ctx.provider_auto, **kw)
 
     Amp.name = 'AmpWhere'
-    S.STATION_SOURCE = Amp()                                                    # features/stations.py il intreaba primul
+    ctx.STATION_SOURCE = Amp()                                                    # features/stations.py il intreaba primul

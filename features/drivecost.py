@@ -75,16 +75,16 @@ WARM_FIRST_S = 90               # dupa pornire, cat asteptam pana la primul calc
 WARM_EVERY_S = 3 * 3600
 
 
-def warm(S, pause=0.2):
+def warm(ctx, pause=0.2):
     """Calculeaza costul real (din Home Assistant: energia importata din retea x tarif) al incarcarilor AC de acasa care nu sunt inca in memorie. Costul curselor si pagina de
     consum in staționare il citesc doar din memorie, deci dupa o repornire ar cadea pe tariful fix din TeslaMate pana cand cineva deschidea lista de incarcari. Intoarce cate s-au calculat."""
-    if not (S.ha_ok() and S.HA.get('grid')):
+    if not (ctx.ha_ok() and ctx.HA.get('grid')):
         return 0
     n = 0
-    for car in S.q('select id from cars order by id'):
-        for r in S._charges_rows(car['id'], 5000, 0):
+    for car in ctx.q('select id from cars order by id'):
+        for r in ctx._charges_rows(car['id'], 5000, 0):
             try:
-                _, fetched = S.real_cost(r, True)
+                _, fetched = ctx.real_cost(r, True)
             except Exception:  # noqa
                 continue
             if fetched:
@@ -100,7 +100,7 @@ PROVIDES = ('DRIVECOST',)
 # --- /dependente ---
 
 
-def init(S):
+def init(ctx):
     class DriveCost:
         cache = {}
 
@@ -110,11 +110,11 @@ def init(S):
             if hit and time.time() - hit[0] < 30:
                 return hit[1]
             if demo:
-                ch = S.decorate([dict(c) for c in S.DEMO['charges']])
-                dr = S.DEMO['drives']
+                ch = ctx.decorate([dict(c) for c in ctx.DEMO['charges']])
+                dr = ctx.DEMO['drives']
             else:
-                ch = S.charges(car, 5000, 0, budget=0)             # acelasi lant de cost ca in liste; doar din cache: nicio interogare noua in HA aici
-                dr = S.drives(car, 100000, 0)
+                ch = ctx.charges(car, 5000, 0, budget=0)             # acelasi lant de cost ca in liste; doar din cache: nicio interogare noua in HA aici
+                dr = ctx.drives(car, 100000, 0)
             val = simulate(ch, dr)
             self.cache[k] = (time.time(), val)
             return val
@@ -129,10 +129,10 @@ def init(S):
             try:
                 costs = self.costs(car, demo)
             except Exception as e:  # noqa
-                S.log('cost cursa:', e, flush=True)
+                ctx.log('cost cursa:', e, flush=True)
                 return rows
-            fc = S.fuel_conf()
-            book = S.fuel_book(fc)
+            fc = ctx.fuel_conf()
+            book = ctx.fuel_book(fc)
             for r in rows:
                 for k in ('cost_ev', 'price_kwh', 'cost_est', 'cost_ice', 'eq_l100', 'ice_saving', 'fuel_price'):
                     r[k] = None
@@ -141,8 +141,8 @@ def init(S):
                 if c is None or not when or not km or km <= 0:
                     continue
                 r['cost_ev'], r['price_kwh'], r['cost_est'] = round(c[0], 2), round(c[1], 3), c[2]
-                day = when.replace(tzinfo=dt.timezone.utc).astimezone(_tz(S)).date().isoformat()
-                fp, _ = S.fuel_lookup(book, day, fc['manual'])
+                day = when.replace(tzinfo=dt.timezone.utc).astimezone(_tz(ctx)).date().isoformat()
+                fp, _ = ctx.fuel_lookup(book, day, fc['manual'])
                 if fp:
                     r['fuel_price'] = round(fp, 3)
                     r['eq_l100'] = round(r['cost_ev'] / km * 100 / fp, 2)
@@ -151,25 +151,25 @@ def init(S):
                         r['ice_saving'] = round(r['cost_ice'] - r['cost_ev'], 2)
             return rows
 
-    S.DRIVECOST = DriveCost()
+    ctx.DRIVECOST = DriveCost()
 
     def warm_loop():
         time.sleep(WARM_FIRST_S)
         while True:
             try:
-                if not S.DEMO_ONLY and S.has_cars() and warm(S):
+                if not ctx.DEMO_ONLY and ctx.has_cars() and warm(ctx):
                     DriveCost.cache.clear()                                    # costurile curselor se recalculeaza cu costurile reale
             except Exception as e:  # noqa
-                S.log('cost real incarcari:', str(e)[:100], flush=True)
+                ctx.log('cost real incarcari:', str(e)[:100], flush=True)
             time.sleep(WARM_EVERY_S)
 
-    if hasattr(S, 'BG_TASKS'):
-        S.BG_TASKS.append(warm_loop)
+    if hasattr(ctx, 'BG_TASKS'):
+        ctx.BG_TASKS.append(warm_loop)
 
 
-def _tz(S):
+def _tz(ctx):
     try:
         import zoneinfo
-        return zoneinfo.ZoneInfo(S.LOCAL_TZ)
+        return zoneinfo.ZoneInfo(ctx.LOCAL_TZ)
     except Exception:  # noqa
         return dt.timezone.utc

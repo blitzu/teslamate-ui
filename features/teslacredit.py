@@ -80,14 +80,14 @@ PROVIDES = ('TESLA',)
 # --- /dependente ---
 
 
-def init(S):
-    S.OWN.migrate('teslacredit', ['create table tesla_sessions (sid integer primary key, car integer, start text, stop text, site text, country text, credit_km real, kwh real, rate real, cur text, '
+def init(ctx):
+    ctx.OWN.migrate('teslacredit', ['create table tesla_sessions (sid integer primary key, car integer, start text, stop text, site text, country text, credit_km real, kwh real, rate real, cur text, '
                                   'net_due real, total_due real, paid integer, ts real)'])
     cache = {'t': 0, 'rows': []}
 
     def rows():
         if time.time() - cache['t'] > 30:
-            cache['rows'], cache['t'] = S.OWN.rows('select sid, car, start, stop, site, country, credit_km, kwh, rate, cur, net_due, total_due, paid from tesla_sessions order by start'), time.time()
+            cache['rows'], cache['t'] = ctx.OWN.rows('select sid, car, start, stop, site, country, credit_km, kwh, rate, cur, net_due, total_due, paid from tesla_sessions order by start'), time.time()
         return cache['rows']
 
     class Tesla:
@@ -107,10 +107,10 @@ def init(S):
 
         def money(self, v, cur):
             """Suma din moneda Tesla in moneda aplicatiei (None fara curs)."""
-            to = S.CUR_CODES.get(str(S.CURRENCY).strip().lower())
+            to = ctx.CUR_CODES.get(str(ctx.CURRENCY).strip().lower())
             if v is None or not cur or not to or cur.upper() == to:
                 return v
-            fx = getattr(S, 'fx_rate', None)
+            fx = getattr(ctx, 'fx_rate', None)
             r = fx(cur.upper(), to) if fx else None
             return v * r if r else None
 
@@ -133,39 +133,39 @@ def init(S):
             cache['t'] = 0
 
         def status(self):
-            fs = S.fleet_status() if hasattr(S, 'fleet_status') else {}
+            fs = ctx.fleet_status() if hasattr(ctx, 'fleet_status') else {}
             rs = rows()
-            return dict(available=bool(fs.get('authorized')), sessions=len(rs), last=S.OWN.kv_get('tesla_sync'))
+            return dict(available=bool(fs.get('authorized')), sessions=len(rs), last=ctx.OWN.kv_get('tesla_sync'))
 
-    S.TESLA = Tesla()
+    ctx.TESLA = Tesla()
 
     def sync():
         """Aduce istoricul Supercharger al fiecarei masini cu VIN (doar citire). Intoarce {ok, new, total, reason}."""
-        fs = S.fleet_status()
+        fs = ctx.fleet_status()
         if not fs.get('authorized'):
             return dict(ok=False, reason='Contul Tesla nu e conectat (Setări → Comenzi Tesla).')
         try:
-            token = S.access_token()
+            token = ctx.access_token()
         except RuntimeError as e:
             return dict(ok=False, reason=str(e))
-        known = {r['sid'] for r in S.OWN.rows('select sid from tesla_sessions')}
+        known = {r['sid'] for r in ctx.OWN.rows('select sid from tesla_sessions')}
         new = total = 0
-        for car in S.q('select id, vin from cars where vin is not null order by id'):
-            sess, err = fetch_all(S.http, S.FL['base'], token, car['vin'])
+        for car in ctx.q('select id, vin from cars where vin is not null order by id'):
+            sess, err = fetch_all(ctx.http, ctx.FL['base'], token, car['vin'])
             if err and not sess:
                 return dict(ok=False, reason=err)
             for s in sess:
-                S.OWN.run('insert or replace into tesla_sessions(sid, car, start, stop, site, country, credit_km, kwh, rate, cur, net_due, total_due, paid, ts) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                ctx.OWN.run('insert or replace into tesla_sessions(sid, car, start, stop, site, country, credit_km, kwh, rate, cur, net_due, total_due, paid, ts) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                           (s['sid'], car['id'], s['start'], s['stop'], s['site'], s['country'], s['credit_km'], s['kwh'], s['rate'], s['cur'], s['net_due'], s['total_due'], s['paid'], time.time()))
                 new += s['sid'] not in known
             total += len(sess)
         cache['t'] = 0
-        S.OWN.kv_set('tesla_sync', dict(at=time.strftime('%Y-%m-%dT%H:%M:%S'), new=new, total=total))
-        if hasattr(S, 'PROV_CACHE'):
-            S.PROV_CACHE.clear()
+        ctx.OWN.kv_set('tesla_sync', dict(at=time.strftime('%Y-%m-%dT%H:%M:%S'), new=new, total=total))
+        if hasattr(ctx, 'PROV_CACHE'):
+            ctx.PROV_CACHE.clear()
         return dict(ok=True, new=new, total=total)
 
-    @S.route('POST', '/api/credits/tesla-sync', pin=True, role='user')
+    @ctx.route('POST', '/api/credits/tesla-sync', pin=True, role='user')
     def sync_route(h, b):
         return sync()
 
@@ -173,12 +173,12 @@ def init(S):
         time.sleep(150)
         while True:
             try:
-                last = S.OWN.kv_get('tesla_sync') or {}
+                last = ctx.OWN.kv_get('tesla_sync') or {}
                 due = not last or time.time() - time.mktime(time.strptime(last['at'], '%Y-%m-%dT%H:%M:%S')) > SYNC_EVERY
-                if due and S.fleet_status().get('authorized'):
+                if due and ctx.fleet_status().get('authorized'):
                     sync()
             except Exception as e:  # noqa
-                S.log('istoric Tesla:', str(e)[:100], flush=True)
+                ctx.log('istoric Tesla:', str(e)[:100], flush=True)
             time.sleep(3600)
 
-    S.BG_TASKS.append(loop)
+    ctx.BG_TASKS.append(loop)

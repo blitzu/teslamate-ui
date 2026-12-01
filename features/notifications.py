@@ -8,7 +8,7 @@ import time
 from core.logutil import log
 from core.files import jload, jsave
 
-S = None
+ctx = None
 
 
 NFILE = ''                                         # se stabileste in init(): S.DATA_DIR + '/notify.json'
@@ -25,16 +25,16 @@ KIND_ACTIONS = {           # butoane pe notificarile obisnuite (Live Activity nu
 
 
 def app_link(kind='live'):
-    return (S.APPURL + '/' + S.KIND_ROUTE.get(kind, '#/car')) if S.APPURL else None
+    return (ctx.APPURL + '/' + ctx.KIND_ROUTE.get(kind, '#/car')) if ctx.APPURL else None
 NDEFAULT = dict(plugged=True, charge_done=True, charge_cost=True, door=True, update=True, low_batt=True, live=True, live_drive=False, actions=True, app_update=True, away_only=False)
 AWAY_KINDS = ('plugged', 'door')                                    # cu "doar in afara casei": notificarile astea (si cardurile 'open'/'plugged') nu se trimit cat masina e acasa
 
 
 def at_home(car=None):
-    lv = S.LIVE.get(car if car is not None else next(iter(S.LIVE), None), {}) or {}
+    lv = ctx.LIVE.get(car if car is not None else next(iter(ctx.LIVE), None), {}) or {}
     rx = 'acas|home'
     try:
-        rx = S.ALERTS.cfg()['not_plugged_night']['home']
+        rx = ctx.ALERTS.cfg()['not_plugged_night']['home']
     except Exception:  # noqa
         pass
     return bool(re.search(rx, str(lv.get('geofence') or ''), re.I))
@@ -45,9 +45,9 @@ LAST_SENT = {}
 
 def nset_load():
     try:
-        return dict(S.NDEFAULT, **{k: bool(v) for k, v in (jload(NFILE, {}) or {}).items() if k in S.NDEFAULT})
+        return dict(ctx.NDEFAULT, **{k: bool(v) for k, v in (jload(NFILE, {}) or {}).items() if k in ctx.NDEFAULT})
     except Exception:
-        return dict(S.NDEFAULT)
+        return dict(ctx.NDEFAULT)
 
 
 def nset_save(d):
@@ -60,35 +60,35 @@ def nset_save(d):
 def notify(kind, title, msg, data=None, log=True):
     ev = dict(t=dt.datetime.utcnow().replace(microsecond=0).isoformat(), kind=kind, title=title, msg=msg)
     if log:
-        with S.NLOCK:
-            S.EVENTS.insert(0, ev)
-            del S.EVENTS[60:]
-    if kind in AWAY_KINDS and S.nset_load().get('away_only') and S.at_home():
+        with ctx.NLOCK:
+            ctx.EVENTS.insert(0, ev)
+            del ctx.EVENTS[60:]
+    if kind in AWAY_KINDS and ctx.nset_load().get('away_only') and ctx.at_home():
         return False                                                        # acasa: nu trimitem (ramane in istoricul din aplicatie)
-    if S.NHOOK:
+    if ctx.NHOOK:
         payload = dict(title=title, message=msg, kind=kind)
         if data is None:
             data = {}
-            if S.app_link(kind):
-                data['url'] = S.app_link(kind)                                # atingerea notificarii deschide aplicatia
+            if ctx.app_link(kind):
+                data['url'] = ctx.app_link(kind)                                # atingerea notificarii deschide aplicatia
             if kind in STATE_KINDS:
                 data['tag'] = 'tesla_' + kind                                # poate fi inlocuita si stearsa automat cand evenimentul a trecut
-            if KIND_ACTIONS.get(kind) and S.nset_load().get('actions', True):
+            if KIND_ACTIONS.get(kind) and ctx.nset_load().get('actions', True):
                 data['actions'] = [dict(action=a, title=t) for a, t in KIND_ACTIONS[kind]]
                 data['tag'] = 'tesla_' + kind
         if data:
             payload['data'] = data
-        threading.Thread(target=lambda: S.http(S.NHOOK, payload, timeout=10), daemon=True).start()
-    for sink in list(S.NOTIFY_SINKS):
+        threading.Thread(target=lambda: ctx.http(ctx.NHOOK, payload, timeout=10), daemon=True).start()
+    for sink in list(ctx.NOTIFY_SINKS):
         threading.Thread(target=sink, args=(kind, title, msg, data), daemon=True).start()
-    return bool(S.NHOOK) or bool(S.NOTIFY_SINKS)
+    return bool(ctx.NHOOK) or bool(ctx.NOTIFY_SINKS)
 
 
 def _once(kind, secs=90):
     now = time.time()
-    if now - S.LAST_SENT.get(kind, 0) < secs:
+    if now - ctx.LAST_SENT.get(kind, 0) < secs:
         return False
-    S.LAST_SENT[kind] = now
+    ctx.LAST_SENT[kind] = now
     return True
 
 
@@ -101,18 +101,18 @@ STATE_KINDS = ('plugged', 'charge_done', 'door', 'low_batt', 'update')       # n
 
 def notify_clear_check(car, key, new):
     """Sterge de pe telefon notificarile al caror eveniment a trecut: cablu scos, usa inchisa, baterie refacuta, update instalat."""
-    lv = S.LIVE.get(car, {})
+    lv = ctx.LIVE.get(car, {})
     if key == 'plugged_in' and new is False:
-        S.notify_clear('tesla_plugged', 'plugged')
-        S.notify_clear('tesla_charge_done', 'charge_done')
+        ctx.notify_clear('tesla_plugged', 'plugged')
+        ctx.notify_clear('tesla_charge_done', 'charge_done')
     elif key in OPEN_KEYS and new is False and not any(lv.get(k) is True for k in OPEN_KEYS):
-        S.notify_clear('tesla_door', 'door')
+        ctx.notify_clear('tesla_door', 'door')
     elif key == 'battery_level' and isinstance(new, (int, float)) and new >= 20:
-        S.notify_clear('tesla_low_batt', 'low_batt')
+        ctx.notify_clear('tesla_low_batt', 'low_batt')
     elif key == 'update_available' and new is False:
-        S.notify_clear('tesla_update', 'update')
+        ctx.notify_clear('tesla_update', 'update')
     if key == 'plugged_in' and new is True:
-        S.notify_clear('tesla_low_batt', 'low_batt')
+        ctx.notify_clear('tesla_low_batt', 'low_batt')
 
 
 COST_ASKED = 'cost_asked'                                            # id-urile incarcarilor pentru care am cerut deja costul (kv in baza proprie)
@@ -120,31 +120,31 @@ COST_ASKED = 'cost_asked'                                            # id-urile 
 
 def charge_cost_check(car):
     """True cand s-a terminat treaba (notificare trimisa sau nu mai e nevoie); False cat timp incarcarea nu e inchisa de TeslaMate."""
-    rows = S._charges_rows(car, 1, 0)
-    if not rows or not rows[0].get('end_date') or (dt.datetime.utcnow() - S._dtp(rows[0]['end_date'])).total_seconds() > 40 * 60:
+    rows = ctx._charges_rows(car, 1, 0)
+    if not rows or not rows[0].get('end_date') or (dt.datetime.utcnow() - ctx._dtp(rows[0]['end_date'])).total_seconds() > 40 * 60:
         return False                                               # ultima incarcare inchisa e veche: a noastra nu s-a inchis inca
     r = rows[0]
-    if S.STATION_LINK:
+    if ctx.STATION_LINK:
         try:
-            S.STATION_LINK(r)                                                # incarcarea tocmai inchisa: asociaz-o cu statia (furnizor + tarife), fara sa atingi costul; nu depinde de notificare
+            ctx.STATION_LINK(r)                                                # incarcarea tocmai inchisa: asociaz-o cu statia (furnizor + tarife), fara sa atingi costul; nu depinde de notificare
         except Exception as e:  # noqa
             log('asociere statie:', str(e)[:100], flush=True)
-    if not S.nset_load().get('charge_cost', True):
+    if not ctx.nset_load().get('charge_cost', True):
         return True
-    asked = S.OWN.kv_get(S.COST_ASKED, []) or []
+    asked = ctx.OWN.kv_get(ctx.COST_ASKED, []) or []
     if r['id'] in asked:
         return True
-    S.OWN.kv_set(S.COST_ASKED, (asked + [r['id']])[-50:])
-    r = S.decorate([r])[0]
+    ctx.OWN.kv_set(ctx.COST_ASKED, (asked + [r['id']])[-50:])
+    r = ctx.decorate([r])[0]
     if r.get('cost_manual') is not None or r.get('cost_eff') is not None or not (r.get('charge_energy_added') or 0) > 0.5:
         return True                                                # costul se stie deja (tarif / loc salvat / manual) sau incarcare neglijabila
-    nm = (S.LIVE.get(car, {}) or {}).get('display_name') or 'Tesla'
+    nm = (ctx.LIVE.get(car, {}) or {}).get('display_name') or 'Tesla'
     soc = ' (%s%% → %s%%)' % (r['start_soc'], r['end_soc']) if r.get('start_soc') is not None and r.get('end_soc') is not None else ''
     msg = '%s: +%s kWh%s la %s. Atinge ca să introduci costul — îl folosesc la costul curselor.' % (nm, nf1(r['charge_energy_added']), soc, r.get('name') or 'locație necunoscută')
     data = dict(path='#/charge/%s' % r['id'])
-    if S.APPURL:
-        data.update(url=S.APPURL + '/#/charge/%s' % r['id'], tag='tesla_charge_cost')
-    S.notify('charge_cost', '💶 Cât a costat încărcarea?', msg, data)
+    if ctx.APPURL:
+        data.update(url=ctx.APPURL + '/#/charge/%s' % r['id'], tag='tesla_charge_cost')
+    ctx.notify('charge_cost', '💶 Cât a costat încărcarea?', msg, data)
     return True
 
 
@@ -154,7 +154,7 @@ def charge_cost_prompt(car):
         try:
             for _ in range(9):
                 time.sleep(45)
-                if S.charge_cost_check(car):
+                if ctx.charge_cost_check(car):
                     return
         except Exception as e:  # noqa
             log('cost incarcare:', e, flush=True)
@@ -177,47 +177,47 @@ def low_batt_confirm_later(car):
 
     def check():
         try:
-            lv = S.LIVE.get(car, {})
+            lv = ctx.LIVE.get(car, {})
             soc = lv.get('battery_level')
             if (isinstance(soc, (int, float)) and 1 <= soc < 20 and not lv.get('plugged_in') and lv.get('shift_state') in (None, 'P')
-                    and S.nset_load().get('low_batt') and S._once('low_batt:%s' % car, 12 * 3600)):
-                S.notify('low_batt', '🪫 Baterie scăzută', '%s: baterie %s%% și nu e conectată la priză.' % (lv.get('display_name') or 'Tesla', soc))
+                    and ctx.nset_load().get('low_batt') and ctx._once('low_batt:%s' % car, 12 * 3600)):
+                ctx.notify('low_batt', '🪫 Baterie scăzută', '%s: baterie %s%% și nu e conectată la priză.' % (lv.get('display_name') or 'Tesla', soc))
         except Exception as e:  # noqa
             log('low_batt:', e, flush=True)
         finally:
             LOW_BATT_PENDING.discard(car)
-    t = threading.Timer(S.LOW_BATT_CONFIRM_S, check)
+    t = threading.Timer(ctx.LOW_BATT_CONFIRM_S, check)
     t.daemon = True
     t.start()
 
 
 def notify_check(car, key, old, new):
     if key == 'charging_state' and old == 'Charging' and new in ('Complete', 'Stopped', 'Disconnected'):
-        S.charge_cost_prompt(car)
+        ctx.charge_cost_prompt(car)
     if key in ('charging_state', 'plugged_in', 'battery_level', 'shift_state', 'doors_open', 'trunk_open', 'frunk_open', 'windows_open', 'locked', 'charge_limit_soc', 'time_to_full_charge'):
-        S.la_poke(car)
+        ctx.la_poke(car)
     if old is None or old == new:
         return
     notify_clear_check(car, key, new)
-    lv = S.LIVE.get(car, {})
+    lv = ctx.LIVE.get(car, {})
     nm = lv.get('display_name') or 'Tesla'
-    st = S.nset_load()
+    st = ctx.nset_load()
     soc = lv.get('battery_level')
-    if key == 'plugged_in' and new is True and st['plugged'] and S._once('plugged'):
-        S.notify('plugged', '🔌 Cablu conectat', '%s: cablul a fost conectat%s.' % (nm, ' (baterie %s%%)' % soc if soc is not None else ''))
-    elif key == 'charging_state' and new == 'Complete' and st['charge_done'] and S._once('charge_done', 600):
-        S.notify('charge_done', '🔋 Încărcare terminată', '%s: baterie %s%%%s.' % (nm, soc if soc is not None else '?', ', limita %s%%' % lv['charge_limit_soc'] if lv.get('charge_limit_soc') else ''))
-    elif key == 'update_available' and new is True and st['update'] and S._once('update', 6 * 3600):
-        S.notify('update', '⬇️ Update software disponibil', '%s: versiune nouă %s.' % (nm, lv.get('update_version') or ''))
+    if key == 'plugged_in' and new is True and st['plugged'] and ctx._once('plugged'):
+        ctx.notify('plugged', '🔌 Cablu conectat', '%s: cablul a fost conectat%s.' % (nm, ' (baterie %s%%)' % soc if soc is not None else ''))
+    elif key == 'charging_state' and new == 'Complete' and st['charge_done'] and ctx._once('charge_done', 600):
+        ctx.notify('charge_done', '🔋 Încărcare terminată', '%s: baterie %s%%%s.' % (nm, soc if soc is not None else '?', ', limita %s%%' % lv['charge_limit_soc'] if lv.get('charge_limit_soc') else ''))
+    elif key == 'update_available' and new is True and st['update'] and ctx._once('update', 6 * 3600):
+        ctx.notify('update', '⬇️ Update software disponibil', '%s: versiune nouă %s.' % (nm, lv.get('update_version') or ''))
     elif key == 'battery_level' and isinstance(new, (int, float)) and 1 <= new < 20 <= (old or 0) and st['low_batt'] and not lv.get('plugged_in') and lv.get('shift_state') in (None, 'P'):
         low_batt_confirm_later(car)
     elif key in OPEN_KEYS and new is True and st['door']:
         what = OPEN_KEYS[key]
 
         def later():
-            l2 = S.LIVE.get(car, {})
-            if l2.get(key) is True and l2.get('shift_state') in (None, 'P') and S._once('door_left:' + key, 1800):
-                S.notify('door', '🚪 Lăsat deschis', '%s: %s e deschis(ă) de peste 5 minute.' % (nm, what))
+            l2 = ctx.LIVE.get(car, {})
+            if l2.get(key) is True and l2.get('shift_state') in (None, 'P') and ctx._once('door_left:' + key, 1800):
+                ctx.notify('door', '🚪 Lăsat deschis', '%s: %s e deschis(ă) de peste 5 minute.' % (nm, what))
 
         def arm_left_open():
             t = threading.Timer(300, later)
@@ -225,12 +225,12 @@ def notify_check(car, key, old, new):
             t.start()
         if lv.get('locked') and key != 'windows_open':
             def still_locked():                       # mașina se descuie singură când deschizi ușa (cheie / telefon): starea "locked" ajunge cu o secundă-două după ușă, deci nu alertam pe loc
-                l2 = S.LIVE.get(car, {})
-                if l2.get(key) is True and l2.get('locked') and S._once('door_locked:' + key, 120):
-                    S.notify('door', '⚠️ Deschis cât mașina e blocată', '%s: s-a deschis %s deși mașina e blocată.' % (nm, what))
+                l2 = ctx.LIVE.get(car, {})
+                if l2.get(key) is True and l2.get('locked') and ctx._once('door_locked:' + key, 120):
+                    ctx.notify('door', '⚠️ Deschis cât mașina e blocată', '%s: s-a deschis %s deși mașina e blocată.' % (nm, what))
                 elif l2.get(key) is True:
                     arm_left_open()                   # s-a descuiat: regula obișnuită "lăsat deschis"
-            t = threading.Timer(S.DOOR_LOCK_GRACE, still_locked)
+            t = threading.Timer(ctx.DOOR_LOCK_GRACE, still_locked)
             t.daemon = True
             t.start()
             return
@@ -255,17 +255,17 @@ def rules_save(rs):
 
 
 def rule_log(msg, ok=True):
-    with S.RLOCK:
-        S.RLOG.insert(0, dict(t=dt.datetime.utcnow().replace(microsecond=0).isoformat(), msg=msg, ok=ok))
-        del S.RLOG[40:]
-    S.notify('rule', '⚙️ Automatizare', msg)
+    with ctx.RLOCK:
+        ctx.RLOG.insert(0, dict(t=dt.datetime.utcnow().replace(microsecond=0).isoformat(), msg=msg, ok=ok))
+        del ctx.RLOG[40:]
+    ctx.notify('rule', '⚙️ Automatizare', msg)
 
 
 def rule_exec(car, rule, name, arg=None):
     def go():
-        S.CTX.actor = 'rule:%s' % (rule.get('name') or rule.get('id') or rule.get('type'))
+        ctx.CTX.actor = 'rule:%s' % (rule.get('name') or rule.get('id') or rule.get('type'))
         try:
-            r = S.run_command(car, name, arg)
+            r = ctx.run_command(car, name, arg)
             rule_log('%s: %s %s%s' % (rule.get('name') or rule['type'], name, 'OK' if r.get('ok') else 'EȘUAT', ' (BLE)' if r.get('via') == 'ble' else ''), bool(r.get('ok')))
         except Exception as e:  # noqa
             rule_log('%s: %s eșuat - %s' % (rule.get('name') or rule['type'], name, e), False)
@@ -277,17 +277,17 @@ def rules_check(car, key, old, new, known=True):
     Fereastra anti-repetare (_once) se consuma doar cand regula chiar se potriveste, nu la orice mesaj MQTT."""
     if old == new or not known:
         return
-    lv = S.LIVE.get(car, {})
-    for r in S.rules_load():
+    lv = ctx.LIVE.get(car, {})
+    for r in ctx.rules_load():
         if not r.get('enabled'):
             continue
         t = r.get('type')
         if t == 'arrive_gate' and key == 'geofence' and str(new) == str(r.get('geofence')) and old != new:
-            if S._once('rule:%s' % r['id'], 600):
-                S.rule_exec(car, r, 'homelink')
+            if ctx._once('rule:%s' % r['id'], 600):
+                ctx.rule_exec(car, r, 'homelink')
         elif t == 'plug_limit' and key == 'plugged_in' and new is True and (not r.get('geofence') or str(lv.get('geofence')) == str(r.get('geofence'))):
-            if S._once('rule:%s' % r['id'], 600):
-                S.rule_exec(car, r, 'charge_limit', int(r.get('limit', 80)))
+            if ctx._once('rule:%s' % r['id'], 600):
+                ctx.rule_exec(car, r, 'charge_limit', int(r.get('limit', 80)))
 
 
 def rules_clock():
@@ -303,7 +303,7 @@ def rules_clock():
         time.sleep(30)
         try:
             now = dt.datetime.now(tz) if tz else dt.datetime.now()
-            for r in S.rules_load():
+            for r in ctx.rules_load():
                 if r.get('enabled') and r.get('type') == 'depart_climate':
                     days = r.get('days') or 'ALL'
                     wd = now.weekday()
@@ -311,8 +311,8 @@ def rules_clock():
                         continue
                     if now.strftime('%H:%M') == r.get('time') and last.get(r['id']) != now.strftime('%Y-%m-%d'):
                         last[r['id']] = now.strftime('%Y-%m-%d')
-                        for c in list(S.LIVE):
-                            S.rule_exec(c, r, 'climate_on')
+                        for c in list(ctx.LIVE):
+                            ctx.rule_exec(c, r, 'climate_on')
         except Exception as e:  # noqa
             log('rules clock:', e, flush=True)
 
@@ -346,29 +346,29 @@ LA = dict(kind='unknown', sent=0.0, soc=None, since=0.0, timer=None)       # 'un
 
 def notify_clear(tag, kind='clear'):
     """Cere telefonului sa stearga notificarea cu acest tag (automatizarea din HA o trece la clear_notification)."""
-    if S.NHOOK:
-        threading.Thread(target=lambda: S.http(S.NHOOK, dict(clear=True, tag=tag, kind=kind), timeout=10), daemon=True).start()
+    if ctx.NHOOK:
+        threading.Thread(target=lambda: ctx.http(ctx.NHOOK, dict(clear=True, tag=tag, kind=kind), timeout=10), daemon=True).start()
 
 
 def la_clear():
-    S.notify_clear(LA_TAG, 'live')
+    ctx.notify_clear(LA_TAG, 'live')
 
 
 def la_payload(car):
     """Starea curenta -> (tip, titlu, mesaj, data pentru Live Activity) sau None cand nu e nimic de aratat."""
-    lv = S.LIVE.get(car, {})
-    st = S.nset_load()
+    lv = ctx.LIVE.get(car, {})
+    st = ctx.nset_load()
     nm = lv.get('display_name') or 'Tesla'
     soc = lv.get('battery_level')
     lim = lv.get('charge_limit_soc') or 100
     base = dict(tag=LA_TAG, live_update=True)
-    if S.app_link('live'):
-        base['url'] = S.app_link('live')
+    if ctx.app_link('live'):
+        base['url'] = ctx.app_link('live')
     if soc is None:
         return None
     shift = lv.get('shift_state')
     opened = [w for k, w in OPEN_KEYS.items() if lv.get(k) is True]
-    quiet_home = bool(st.get('away_only')) and S.at_home(car)               # "doar in afara casei": fara carduri 'deschis' / 'conectata' acasa
+    quiet_home = bool(st.get('away_only')) and ctx.at_home(car)               # "doar in afara casei": fara carduri 'deschis' / 'conectata' acasa
     if opened and shift in (None, 'P') and lv.get('locked') is not False and not quiet_home:
         return 'open', 'Deschis', opened[0].capitalize(), dict(base, critical_text='Deschis', notification_icon='mdi:car-door', notification_icon_color='#FFB15C', progress=soc, progress_max=100, progress_bar_color='#FFB15C')
     cs = lv.get('charging_state')
@@ -399,76 +399,76 @@ def la_payload(car):
 
 def la_sync(car=1):
     """Trimite/actualizeaza/inchide Live Activity-ul in functie de starea masinii (apelat dupa evenimente MQTT si periodic)."""
-    st = S.nset_load()
-    if not S.NHOOK:
+    st = ctx.nset_load()
+    if not ctx.NHOOK:
         return
     if not st.get('live'):                                          # oprit din setari cat timp un card era afisat: il sterg
-        if S.LA['kind'] not in (None, 'cleared'):
+        if ctx.LA['kind'] not in (None, 'cleared'):
             la_clear()
-            S.LA.update(kind=None, soc=None)
+            ctx.LA.update(kind=None, soc=None)
         return
     now = time.time()
-    pl = S.la_payload(car)
+    pl = ctx.la_payload(car)
     if pl is None:
-        if S.LA['kind'] not in (None, 'cleared'):                    # inclusiv 'unknown' (dupa repornire)
+        if ctx.LA['kind'] not in (None, 'cleared'):                    # inclusiv 'unknown' (dupa repornire)
             la_clear()
-        S.LA.update(kind=None, soc=None)
+        ctx.LA.update(kind=None, soc=None)
         return
     kind, title, msg, data = pl
-    soc = S.LIVE.get(car, {}).get('battery_level')
-    if kind == 'complete' and S.LA['kind'] == 'complete' and now - S.LA['since'] > 900:       # dupa 15 min incheie cardul "terminat"
+    soc = ctx.LIVE.get(car, {}).get('battery_level')
+    if kind == 'complete' and ctx.LA['kind'] == 'complete' and now - ctx.LA['since'] > 900:       # dupa 15 min incheie cardul "terminat"
         la_clear()
-        S.LA.update(kind='cleared', soc=None)
+        ctx.LA.update(kind='cleared', soc=None)
         return
-    if S.LA['kind'] == 'cleared' and kind == 'complete':
+    if ctx.LA['kind'] == 'cleared' and kind == 'complete':
         return
-    changed = kind != S.LA['kind']
+    changed = kind != ctx.LA['kind']
     min_gap = 55 if kind == 'drive' else 90
-    if changed or (soc != S.LA['soc'] and now - S.LA['sent'] > min_gap) or (kind == 'charge' and now - S.LA['sent'] > 120) or (kind == 'drive' and now - S.LA['sent'] > 240):
+    if changed or (soc != ctx.LA['soc'] and now - ctx.LA['sent'] > min_gap) or (kind == 'charge' and now - ctx.LA['sent'] > 120) or (kind == 'drive' and now - ctx.LA['sent'] > 240):
         if changed:
-            S.LA['since'] = now
-            if S.LA['kind'] in (None, 'cleared', 'unknown'):
+            ctx.LA['since'] = now
+            if ctx.LA['kind'] in (None, 'cleared', 'unknown'):
                 # Pornire "din nimic": iOS poate tine un card vechi cu acelasi tag (jeton pierdut) si atunci nici actualizarea, nici cardul nou nu apar. Il inchidem intai (nu consuma din bugetul de pornire).
                 try:
-                    S.http(S.NHOOK, dict(clear=True, tag=LA_TAG, kind='live'), timeout=10)
-                    time.sleep(S.LA_CLEAR_GAP)
+                    ctx.http(ctx.NHOOK, dict(clear=True, tag=LA_TAG, kind='live'), timeout=10)
+                    time.sleep(ctx.LA_CLEAR_GAP)
                 except Exception as e:  # noqa
                     log('live activity clear:', e, flush=True)
-        S.LA.update(kind=kind, sent=now, soc=soc)
-        S.notify('live', title, msg, data, log=False)
+        ctx.LA.update(kind=kind, sent=now, soc=soc)
+        ctx.notify('live', title, msg, data, log=False)
 
 
 def la_poke(car):
     """Debounce: dupa un eveniment MQTT asteapta 4 s (sa se adune mai multe campuri) si abia apoi sincronizeaza."""
-    if S.LA['timer']:
+    if ctx.LA['timer']:
         return
 
     def go():
-        S.LA['timer'] = None
+        ctx.LA['timer'] = None
         try:
-            S.la_sync(car)
+            ctx.la_sync(car)
         except Exception as e:  # noqa
             log('live activity:', e, flush=True)
-    S.LA['timer'] = threading.Timer(4.0, go)
-    S.LA['timer'].daemon = True
-    S.LA['timer'].start()
+    ctx.LA['timer'] = threading.Timer(4.0, go)
+    ctx.LA['timer'].daemon = True
+    ctx.LA['timer'].start()
 
 
 def notify_reconcile(car):
     """O data dupa pornire: sterge de pe telefon notificarile de stare ramase de dinainte (repornire, cablu scos cat aplicatia era oprita etc.), daca starea lor nu mai e adevarata."""
-    lv = S.LIVE.get(car, {})
+    lv = ctx.LIVE.get(car, {})
     if not lv:
         return
     if lv.get('plugged_in') is False:
-        S.notify_clear('tesla_plugged', 'plugged')
-        S.notify_clear('tesla_charge_done', 'charge_done')
+        ctx.notify_clear('tesla_plugged', 'plugged')
+        ctx.notify_clear('tesla_charge_done', 'charge_done')
     if not any(lv.get(k) is True for k in OPEN_KEYS):
-        S.notify_clear('tesla_door', 'door')
+        ctx.notify_clear('tesla_door', 'door')
     soc = lv.get('battery_level')
     if (isinstance(soc, (int, float)) and soc >= 20) or lv.get('plugged_in') is True:
-        S.notify_clear('tesla_low_batt', 'low_batt')
+        ctx.notify_clear('tesla_low_batt', 'low_batt')
     if lv.get('update_available') is False:
-        S.notify_clear('tesla_update', 'update')
+        ctx.notify_clear('tesla_update', 'update')
 
 
 # TeslaMate nu intreaba masina cat timp doarme sau e "suspended", deci un frunk deschis/inchis sau o incuiere nu apar in MQTT (valorile retinute raman vechi).
@@ -480,24 +480,24 @@ BLE_SEEN = {}
 
 def ble_state_sync(car=1):
     """O trecere: citeste din HA starea frunk/portbagaj/incuietori BLE si o aplica daca a aparut o schimbare (sau la prima citire, daca difera de ce stim)."""
-    if not (S.ha_ok() and S.HA['ble']) or not S.LIVE.get(car):
+    if not (ctx.ha_ok() and ctx.HA['ble']) or not ctx.LIVE.get(car):
         return 0
-    door = S.ha_state('binary_sensor.%s_door_driver_front' % S.HA['prefix'])
+    door = ctx.ha_state('binary_sensor.%s_door_driver_front' % ctx.HA['prefix'])
     if door and door.get('state') in ('unknown', 'unavailable'):
         return 0                                                      # placa tocmai a pornit (firmware nou / restart) si nu a citit inca masina: cover-urile arata implicit "open", nu e starea reala
     n = 0
     for tpl, key, vals in BLE_CLOSURES:
-        eid = tpl % S.HA['prefix']
-        st = S.ha_state(eid)
+        eid = tpl % ctx.HA['prefix']
+        st = ctx.ha_state(eid)
         if not st or st.get('state') not in vals:
             continue                                                  # unknown / unavailable / opening / closing
         marker = st.get('last_changed')
-        first = eid not in S.BLE_SEEN
-        changed = S.BLE_SEEN.get(eid) != marker
-        S.BLE_SEEN[eid] = marker
+        first = eid not in ctx.BLE_SEEN
+        changed = ctx.BLE_SEEN.get(eid) != marker
+        ctx.BLE_SEEN[eid] = marker
         val = vals[st['state']]
-        if (first or changed) and S.LIVE[car].get(key) != val:
-            S.live_apply(car, key, val)
+        if (first or changed) and ctx.LIVE[car].get(key) != val:
+            ctx.live_apply(car, key, val)
             n += 1
     return n
 
@@ -506,7 +506,7 @@ def ble_state_loop():
     while True:
         time.sleep(15)
         try:
-            S.ble_state_sync()
+            ctx.ble_state_sync()
         except Exception as e:  # noqa
             log('ble stare:', e, flush=True)
 
@@ -516,10 +516,10 @@ def la_loop():
     while True:
         time.sleep(45)
         try:
-            for c in list(S.LIVE):
-                S.la_sync(c)
-                if not reconciled and S.NHOOK and S.LIVE.get(c):
-                    S.notify_reconcile(c)
+            for c in list(ctx.LIVE):
+                ctx.la_sync(c)
+                if not reconciled and ctx.NHOOK and ctx.LIVE.get(c):
+                    ctx.notify_reconcile(c)
                     reconciled = True
         except Exception as e:  # noqa
             log('live loop:', e, flush=True)
@@ -538,12 +538,12 @@ PROVIDES = ()
 # --- /dependente ---
 
 
-def init(S_):
-    global S
-    S = S_
+def init(ctx_):
+    global ctx
+    ctx = ctx_
     global NFILE, RFILE
-    NFILE = S.DATA_DIR + '/notify.json'
-    RFILE = S.DATA_DIR + '/rules.json'
+    NFILE = ctx.DATA_DIR + '/notify.json'
+    RFILE = ctx.DATA_DIR + '/rules.json'
     for n in EXPORTS:
-        setattr(S, n, globals()[n])
+        setattr(ctx, n, globals()[n])
     

@@ -66,20 +66,20 @@ PROVIDES = ()
 # --- /dependente ---
 
 
-def init(S):
-    @S.route('GET', '/api/chstats')
+def init(ctx):
+    @ctx.route('GET', '/api/chstats')
     def stats(h, a):
-        hc = S.has_cars()
+        hc = ctx.has_cars()
         if hc is None:
-            raise S.DBDown()
+            raise ctx.DBDown()
         if hc is False:
             return dict(empty=True)
         car = int(a.get('car', 1))
-        lo, hi, ids = S.list_filters(a, 'charge')
-        rows = S._charges_rows(car, 5000, 0, None, lo, hi, ids)
+        lo, hi, ids = ctx.list_filters(a, 'charge')
+        rows = ctx._charges_rows(car, 5000, 0, None, lo, hi, ids)
         try:
             import zoneinfo
-            tz = zoneinfo.ZoneInfo(S.LOCAL_TZ)
+            tz = zoneinfo.ZoneInfo(ctx.LOCAL_TZ)
         except Exception:  # noqa
             tz = None
         out = summarize(rows, tz)
@@ -101,7 +101,7 @@ def init(S):
              "where ch.battery_level is not null and ch.charger_power is not null and ch.charger_power > 1",
              'group by 1, 2 order by 1, 2']
         by = {'ac': [], 'dc': []}
-        for r in S.q(' '.join(q), tuple(par)):
+        for r in ctx.q(' '.join(q), tuple(par)):
             by[r['k']].append(dict(from_=int(r['b']), avg=round(float(r['avg_kw']), 1), max=round(float(r['max_kw']), 1), n=r['n']))
         out['power_by_soc'] = by
         out['period'] = dict(from_=lo.isoformat() if lo else None, to=hi.isoformat() if hi else None)

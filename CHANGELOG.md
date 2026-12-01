@@ -3,6 +3,18 @@
 All notable changes are listed here, newest first. Versions follow [Semantic Versioning](https://semver.org): *major* = breaking change, *minor* = new features, *patch* = fixes.
 Each version below becomes the text of its GitHub release and is shown in the app (Settings → Version & updates).
 
+## 2.0.1 - 2026-12-01
+
+Behind-the-scenes release: no change in what the app shows or computes (the figures were compared before and after on real data), a bit faster database access.
+
+### Improvements
+- **Database connections are reused** instead of opening a new one for every query (a small pool, idle connections are dropped after a minute, a connection that broke while idle is replaced transparently). `PG_POOL=0` turns it off; the state shows in `/api/health` under `db_pool`.
+
+### Internal
+- Access rules (who may open what) are now decided by one function (`core/authz.py`) that the HTTP server calls directly; before, it only measured it next to the old checks.
+- Static files, the live stream (SSE), the public port and the HTTPS listener moved out of `server.py` into `core/`; the settings API and the fuel-page parser moved into their feature modules.
+- Feature modules call the application through `ctx` (a view that lists exactly the names each module uses).
+
 ## 2.0.0 - 2026-12-01
 
 A major release of the product: a new structure of the app, one definition for the money and the consumption figures, and two new touches on the Car page. The old addresses (`#/...`, `/api/*`, shared links, push notification links) keep working, so nothing you saved breaks.

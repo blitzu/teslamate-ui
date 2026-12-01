@@ -109,8 +109,8 @@ PROVIDES = ('share_view',)
 # --- /dependente ---
 
 
-def init(S):
-    S.OWN.migrate('share', ['create table shares (id integer primary key, h text not null unique, created real not null, expires real not null, car integer, label text, hide_home integer default 1, show_dest integer default 1, revoked integer default 0, views integer default 0, last_view real, by text)',
+def init(ctx):
+    ctx.OWN.migrate('share', ['create table shares (id integer primary key, h text not null unique, created real not null, expires real not null, car integer, label text, hide_home integer default 1, show_dest integer default 1, revoked integer default 0, views integer default 0, last_view real, by text)',
                                  'alter table shares add column trips text'])
     hits, bad = defaultdict(deque), defaultdict(deque)
     lock = threading.Lock()
@@ -155,8 +155,8 @@ def init(S):
             return hit[1]
         v = None
         try:
-            if S.has_cars():
-                r = S.q("select extract(epoch from start_date) as t from drives where car_id=%s and end_date is null order by start_date desc limit 1", (car,))
+            if ctx.has_cars():
+                r = ctx.q("select extract(epoch from start_date) as t from drives where car_id=%s and end_date is null order by start_date desc limit 1", (car,))
                 v = float(r[0]['t']) if r else None
         except Exception:                                                                    # baza indisponibila: fara "fantome", restul paginii merge
             v = None
@@ -178,7 +178,7 @@ def init(S):
                 c = hit[1]
             else:
                 try:
-                    data = S.demo_trip(tid) if S.has_cars() is False else S.trip(sh['car'] or 1, tid)
+                    data = ctx.demo_trip(tid) if ctx.has_cars() is False else ctx.trip(sh['car'] or 1, tid)
                     c = compact(data, trim)
                 except Exception:
                     c = None
@@ -190,18 +190,18 @@ def init(S):
         return out
 
     def base():
-        b = S.cget('share_base', 'SHARE_BASE', '')
+        b = ctx.cget('share_base', 'SHARE_BASE', '')
         if b:
             return b.rstrip('/')
-        dom = S.cget('fleet_domain', 'FLEET_DOMAIN', '')
+        dom = ctx.cget('fleet_domain', 'FLEET_DOMAIN', '')
         return ('https://' + dom) if dom else ''
 
     def home_re():
-        return re.sub(r'[^\w|\s-]', '', str((S.OWN.kv_get('alerts_cfg', {}) or {}).get('not_plugged_night', {}).get('home') or HOME))[:60] or HOME
+        return re.sub(r'[^\w|\s-]', '', str((ctx.OWN.kv_get('alerts_cfg', {}) or {}).get('not_plugged_night', {}).get('home') or HOME))[:60] or HOME
 
     def asset(name):
         f, ct = ASSETS[name]
-        p = os.path.join(S.STATIC, f)
+        p = os.path.join(ctx.STATIC, f)
         return (200, readf(p), ct, CSP) if os.path.isfile(p) else (404, 'not found', 'text/plain', CSP)
 
     def public(h, path, q):
@@ -216,7 +216,7 @@ def init(S):
         tok, _, tail = rest.partition('/')
         if blocked(ip):                                                         # prea multe incercari cu token gresit: oprit 10 minute
             return (429, 'prea multe cereri', 'text/plain', CSP)
-        sh = S.OWN.one('select * from shares where h=?', (digest(tok),)) if TOKEN.match(tok) and tail in ('', 'data', 'trips') else None
+        sh = ctx.OWN.one('select * from shares where h=?', (digest(tok),)) if TOKEN.match(tok) and tail in ('', 'data', 'trips') else None
         if not sh:
             strike(ip)
             return (404, 'not found', 'text/plain', CSP)
@@ -225,25 +225,25 @@ def init(S):
                 return (410, json.dumps(dict(ok=False, gone=True)), 'application/json', CSP)
             return (410, '<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><body style="font-family:system-ui;background:#0b0d10;color:#eceff3;padding:40px;text-align:center"><h2>Linkul a expirat</h2><p style="color:#8f99a4">Cere unul nou.</p>', 'text/html; charset=utf-8', CSP)
         if tail == 'data':
-            S.OWN.run('update shares set views=views+1, last_view=? where id=?', (time.time(), sh['id']))
-            out = view(sh, S.live_for(sh['car'] or 1), home=home_re(), drive_start=car_drive_start(sh['car'] or 1) if sh['trips'] else None)
+            ctx.OWN.run('update shares set views=views+1, last_view=? where id=?', (time.time(), sh['id']))
+            out = view(sh, ctx.live_for(sh['car'] or 1), home=home_re(), drive_start=car_drive_start(sh['car'] or 1) if sh['trips'] else None)
             if sh['trips']:
                 out['ntrips'] = len(json.loads(sh['trips'] or '[]')[:2])
             return (200, json.dumps(out), 'application/json', CSP)
         if tail == 'trips':
             return (200, json.dumps(dict(ok=True, trips=trips_payload(sh))), 'application/json', CSP)
-        p = os.path.join(S.STATIC, 'share.html')
+        p = os.path.join(ctx.STATIC, 'share.html')
         return (200, readf(p), 'text/html; charset=utf-8', CSP) if os.path.isfile(p) else (404, 'not found', 'text/plain', CSP)
 
-    S.PUBLIC_ROUTES.append(public)
-    S.share_view = view
+    ctx.PUBLIC_ROUTES.append(public)
+    ctx.share_view = view
 
-    @S.route('GET', '/api/share', role='user')
+    @ctx.route('GET', '/api/share', role='user')
     def listing(h, a):
-        rows = S.OWN.rows('select id, created, expires, car, label, hide_home, show_dest, revoked, views, last_view, by, trips from shares where created > ? order by created desc limit 30', (time.time() - 14 * 86400,))
+        rows = ctx.OWN.rows('select id, created, expires, car, label, hide_home, show_dest, revoked, views, last_view, by, trips from shares where created > ? order by created desc limit 30', (time.time() - 14 * 86400,))
         return dict(shares=rows, base=base(), now=time.time())
 
-    @S.route('POST', '/api/share/create', pin=True, role='user')
+    @ctx.route('POST', '/api/share/create', pin=True, role='user')
     def create(h, b):
         if not base():
             raise ValueError('Lipsește domeniul public (Fleet API → „Domeniu public”) pe care se poate servi linkul.')
@@ -253,7 +253,7 @@ def init(S):
             raise ValueError('durata în ore, între 0,25 și 48')
         if not 0.25 <= hours <= 48:
             raise ValueError('durata în ore, între 0,25 și 48')
-        active = S.OWN.one('select count(*) n from shares where revoked=0 and expires > ?', (time.time(),))['n']
+        active = ctx.OWN.one('select count(*) n from shares where revoked=0 and expires > ?', (time.time(),))['n']
         if active >= 10:
             raise ValueError('Ai deja 10 linkuri active; retrage unul.')
         try:
@@ -264,15 +264,15 @@ def init(S):
             raise ValueError('călătorii invalide')
         tok = secrets.token_urlsafe(32)
         label = re.sub(r'[<>\r\n]', '', str(b.get('label', '')))[:40]
-        S.OWN.run('insert into shares(h, created, expires, car, label, hide_home, show_dest, by, trips) values(?,?,?,?,?,?,?,?,?)',
+        ctx.OWN.run('insert into shares(h, created, expires, car, label, hide_home, show_dest, by, trips) values(?,?,?,?,?,?,?,?,?)',
                   (digest(tok), time.time(), time.time() + hours * 3600, int(b.get('car', 1)), label, 1 if b.get('hide_home', True) else 0, 1 if b.get('show_dest', True) else 0, getattr(h, 'role', None) or 'user', json.dumps(trips) if trips else None))
-        S.audit('share', actor=getattr(h, 'role', None), trips=len(trips))
+        ctx.audit('share', actor=getattr(h, 'role', None), trips=len(trips))
         return dict(ok=True, url='%s/share/%s' % (base(), tok))
 
-    @S.route('POST', '/api/share/revoke', pin=True, role='user')
+    @ctx.route('POST', '/api/share/revoke', pin=True, role='user')
     def revoke(h, b):
-        S.audit('share_revoke', actor=getattr(h, 'role', None), all=bool(b.get('all')))
+        ctx.audit('share_revoke', actor=getattr(h, 'role', None), all=bool(b.get('all')))
         if b.get('all'):
-            S.OWN.run('update shares set revoked=1 where revoked=0')
+            ctx.OWN.run('update shares set revoked=1 where revoked=0')
         else:
-            S.OWN.run('update shares set revoked=1 where id=?', (int(b.get('id', 0)),))
+            ctx.OWN.run('update shares set revoked=1 where id=?', (int(b.get('id', 0)),))

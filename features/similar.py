@@ -114,13 +114,13 @@ PROVIDES = ()
 # --- /dependente ---
 
 
-def init(S):
+def init(ctx):
     def path(car, tid):
         k = (car, tid)
         hit = _paths.get(k)
         if hit and time.time() - hit[0] < 3600:
             return hit[1]
-        data = S.trip(car, tid)
+        data = ctx.trip(car, tid)
         pts = [(p[1], p[2]) for sg in data.get('segments') or [] for p in sg['points'] if p[1] is not None and p[2] is not None]
         pts = thin(pts)
         _paths[k] = (time.time(), pts)
@@ -128,19 +128,19 @@ def init(S):
             _paths.pop(next(iter(_paths)))
         return pts
 
-    @S.route('GET', '/api/trips/similar')
+    @ctx.route('GET', '/api/trips/similar')
     def similar(h, a):
-        hc = S.has_cars()
+        hc = ctx.has_cars()
         if hc is None:
-            raise S.DBDown()
+            raise ctx.DBDown()
         if hc is False:
             return dict(ok=True, suggestions=[])
         car, tid = int(a.get('car', 1)), int(a['id'])
         days = max(30, min(int(a.get('days', 1460)), 3650))
         radius = max(0.3, min(float(a.get('r', RADIUS_KM)), 5.0))
         since = dt.datetime.utcnow() - dt.timedelta(days=days)
-        drives = S.drives(car, 8000, 0, since)
-        trips = group(drives, [], S.TRIP_GAP)
+        drives = ctx.drives(car, 8000, 0, since)
+        trips = group(drives, [], ctx.TRIP_GAP)
         main = next((t for t in trips if t['id'] == tid), None)
         if not main:
             return dict(ok=True, suggestions=[])
@@ -155,6 +155,6 @@ def init(S):
                     c['overlap'] = round(o * 100)
                     c['same_road'] = o >= SAME_ROAD
                 except Exception as e:  # noqa
-                    S.log('similar traseu:', str(e)[:80], flush=True)
+                    ctx.log('similar traseu:', str(e)[:80], flush=True)
                     c['overlap'], c['same_road'] = None, None
         return dict(ok=True, total=total, radius_km=radius, suggestions=top)

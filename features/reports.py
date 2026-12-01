@@ -31,14 +31,14 @@ PROVIDES = ('REPORTS',)
 # --- /dependente ---
 
 
-def init(S):
-    S.OWN.migrate('reports', ['create table reports (id integer primary key, ts real not null, kind text not null, start text not null, end text not null, title text, text text, data text)'])
-    S.KIND_ROUTE['report'] = '#/reports'
+def init(ctx):
+    ctx.OWN.migrate('reports', ['create table reports (id integer primary key, ts real not null, kind text not null, start text not null, end text not null, title text, text text, data text)'])
+    ctx.KIND_ROUTE['report'] = '#/reports'
 
     def tz():
         try:
             import zoneinfo
-            return zoneinfo.ZoneInfo(S.LOCAL_TZ)
+            return zoneinfo.ZoneInfo(ctx.LOCAL_TZ)
         except Exception:  # noqa
             return dt.timezone.utc
 
@@ -51,11 +51,11 @@ def init(S):
         return dt.datetime.fromisoformat(iso).replace(tzinfo=dt.timezone.utc).astimezone(tz()).strftime('%Y-%m-%d')
 
     def charges_in(car, a, b):
-        return [r for r in S.charges(car, 5000, 0, None, dt.datetime.fromisoformat(str(a)), dt.datetime.fromisoformat(str(b)), None, budget=15) if a <= r['start_date'] < b]
+        return [r for r in ctx.charges(car, 5000, 0, None, dt.datetime.fromisoformat(str(a)), dt.datetime.fromisoformat(str(b)), None, budget=15) if a <= r['start_date'] < b]
 
     def core(car, start, end):
         a, b = to_utc(start), to_utc(end)
-        drives = S.q(S.DRIVE_SQL + ' and d.start_date >= %s and d.start_date < %s order by d.start_date', (car, a, b))
+        drives = ctx.q(ctx.DRIVE_SQL + ' and d.start_date >= %s and d.start_date < %s order by d.start_date', (car, a, b))
         ch = charges_in(car, a, b)
         km = sum(d['distance'] or 0 for d in drives)
         kwh_d = sum(d['kwh'] or 0 for d in drives if d['kwh'] is not None)
@@ -64,7 +64,7 @@ def init(S):
         kwh_c = sum(c['charge_energy_added'] or 0 for c in ch if c['cost_eff'] is not None)
         added = sum(c['charge_energy_added'] or 0 for c in ch)
         try:
-            price = float(S.cget('price_grid', 'PRICE_GRID', '') or 0)
+            price = float(ctx.cget('price_grid', 'PRICE_GRID', '') or 0)
         except ValueError:
             price = 0
         solar = used = 0.0
@@ -78,13 +78,13 @@ def init(S):
         for d in drives:
             k = local_day(d['start_date'])
             by_day[k] = by_day.get(k, 0) + (d['distance'] or 0)
-        ev_total = S.DRIVECOST.total(car, [d['id'] for d in drives]) if S.DRIVECOST and drives else None
-        ice = S.ice_calc([dict(day=k, km=v) for k, v in sorted(by_day.items())], kwh_d, cost, kwh_c, ev_total=ev_total) if by_day else dict(enabled=False)
+        ev_total = ctx.DRIVECOST.total(car, [d['id'] for d in drives]) if ctx.DRIVECOST and drives else None
+        ice = ctx.ice_calc([dict(day=k, km=v) for k, v in sorted(by_day.items())], kwh_d, cost, kwh_c, ev_total=ev_total) if by_day else dict(enabled=False)
         longest = max(drives, key=lambda d: d['distance'] or 0) if drives else None
         mt = totals(drives)                                                     # Wh/km: doar cursele valide (regula comuna, features/metrics.py)
         eff = [d for d in drives if is_valid(d.get('distance'), d.get('kwh')) and d['distance'] >= 10]
         best = min(eff, key=lambda d: d['kwh'] / d['distance']) if eff else None
-        pw = S.q('select max(ch.charger_power) p from charges ch join charging_processes cp on cp.id = ch.charging_process_id where cp.car_id=%s and cp.start_date >= %s and cp.start_date < %s', (car, a, b))
+        pw = ctx.q('select max(ch.charger_power) p from charges ch join charging_processes cp on cp.id = ch.charging_process_id where cp.car_id=%s and cp.start_date >= %s and cp.start_date < %s', (car, a, b))
         return dict(start=start.isoformat(), end=(end - dt.timedelta(days=1)).isoformat(), drives=len(drives), km=round(km, 1), kwh=round(kwh_d, 1), wh_km=round(mt['wh_km']) if mt['km'] > 20 else None,
                     drive_min=round(sum(d['duration_min'] or 0 for d in drives)), speed_max=max([d['speed_max'] or 0 for d in drives] or [0]),
                     longest=dict(km=round(longest['distance'], 1), a=longest['start_name'], b=longest['end_name']) if longest else None,
@@ -97,12 +97,12 @@ def init(S):
         if days > 60:
             return None
         try:
-            rep = S.sleep_report(car, days, full=True)
+            rep = ctx.sleep_report(car, days, full=True)
             a, b = to_utc(start), to_utc(end)
             rows = [i for i in rep['idle_all'] if a <= i['start'] < b and i.get('kwh') is not None]
             return round(sum(i['kwh'] for i in rows), 1) if rows else None
         except Exception as e:  # noqa
-            S.log('raport scurgere repaus: %s' % e)
+            ctx.log('raport scurgere repaus: %s' % e)
             return None
 
     def period(kind, today=None):
@@ -119,7 +119,7 @@ def init(S):
         raise ValueError('kind = week | month | year')
 
     def text(kind, r, prev, drain):
-        cu = S.CURRENCY if str(S.CURRENCY).lower() not in ('ron', 'lei') else 'lei'
+        cu = ctx.CURRENCY if str(ctx.CURRENCY).lower() not in ('ron', 'lei') else 'lei'
         a, b = dt.date.fromisoformat(r['start']), dt.date.fromisoformat(r['end'])
         title = {'week': '📊 Raport săptămânal (%d %s – %d %s)' % (a.day, MONTHS[a.month - 1][:3], b.day, MONTHS[b.month - 1][:3]),
                  'month': '📊 Raport lunar – %s %d' % (MONTHS[a.month - 1], a.year), 'year': '📊 %d în cifre (până azi)' % a.year}[kind]
@@ -168,16 +168,16 @@ def init(S):
         drain = idle_drain(car, a, b)
         title, body = text(kind, r, prev, drain)
         data = dict(report=r, previous=prev, drain=drain)
-        S.OWN.run('insert into reports(ts, kind, start, end, title, text, data) values(?,?,?,?,?,?,?)', (time.time(), kind, r['start'], r['end'], title, body, json.dumps(data)))
+        ctx.OWN.run('insert into reports(ts, kind, start, end, title, text, data) values(?,?,?,?,?,?,?)', (time.time(), kind, r['start'], r['end'], title, body, json.dumps(data)))
         if send:
-            S.notify('report', title, body)
+            ctx.notify('report', title, body)
         return dict(title=title, text=body, data=data)
 
-    S.REPORTS = dict(generate=generate, period=period, core=core, text=text)
+    ctx.REPORTS = dict(generate=generate, period=period, core=core, text=text)
 
     def cfg():
         c = dict(DEFAULT)
-        c.update({k: v for k, v in (S.OWN.kv_get('reports_cfg', {}) or {}).items() if k in DEFAULT})
+        c.update({k: v for k, v in (ctx.OWN.kv_get('reports_cfg', {}) or {}).items() if k in DEFAULT})
         return c
 
     def scheduler():
@@ -186,42 +186,42 @@ def init(S):
             try:
                 now = dt.datetime.now()
                 c = cfg()
-                last = S.OWN.kv_get('reports_last', {}) or {}
+                last = ctx.OWN.kv_get('reports_last', {}) or {}
                 wk, mo = '%d-W%02d' % now.isocalendar()[:2], now.strftime('%Y-%m')
                 if not last:                                           # prima rulare: nu genera acum rapoarte "restante", incepe de la urmatoarea saptamana/luna
-                    S.OWN.kv_set('reports_last', {'weekly': wk, 'monthly': mo})
-                elif now.hour >= int(c['hour']) and S.has_cars():
+                    ctx.OWN.kv_set('reports_last', {'weekly': wk, 'monthly': mo})
+                elif now.hour >= int(c['hour']) and ctx.has_cars():
                     if c['weekly'] and last.get('weekly') != wk:       # luni, sau prima verificare dupa o zi ratata (aplicatia oprita)
                         generate('week', send=True)
                         last['weekly'] = wk
-                        S.OWN.kv_set('reports_last', last)             # se noteaza DOAR dupa succes: o eroare trecatoare se reincearca
+                        ctx.OWN.kv_set('reports_last', last)             # se noteaza DOAR dupa succes: o eroare trecatoare se reincearca
                     if c['monthly'] and last.get('monthly') != mo:
                         generate('month', send=True)
                         last['monthly'] = mo
-                        S.OWN.kv_set('reports_last', last)
+                        ctx.OWN.kv_set('reports_last', last)
             except Exception as e:  # noqa
-                S.log('rapoarte: %s' % e)
+                ctx.log('rapoarte: %s' % e)
             time.sleep(600)
 
-    S.BG_TASKS.append(scheduler)
+    ctx.BG_TASKS.append(scheduler)
 
-    @S.route('GET', '/api/reports')
+    @ctx.route('GET', '/api/reports')
     def list_reports(h, a):
-        rows = S.OWN.rows('select id, ts, kind, start, end, title, text, data from reports order by ts desc limit 40')
+        rows = ctx.OWN.rows('select id, ts, kind, start, end, title, text, data from reports order by ts desc limit 40')
         for r in rows:
             r['data'] = json.loads(r['data']) if r['data'] else None
         return dict(reports=rows, config=cfg())
 
-    @S.route('POST', '/api/reports/generate', pin=True, role='user')
+    @ctx.route('POST', '/api/reports/generate', pin=True, role='user')
     def gen(h, b):
-        if S.has_cars() is None:
-            raise S.DBDown()
-        if S.has_cars() is False:
+        if ctx.has_cars() is None:
+            raise ctx.DBDown()
+        if ctx.has_cars() is False:
             raise ValueError('Raportul cere o mașină în TeslaMate (nu merge în demo).')
         return dict(ok=True, report=generate(b.get('kind', 'week'), bool(b.get('send'))))
 
-    @S.route('POST', '/api/reports/config', pin=True, role='admin')
+    @ctx.route('POST', '/api/reports/config', pin=True, role='admin')
     def set_cfg(h, b):
         c = dict(weekly=bool(b.get('weekly')), monthly=bool(b.get('monthly')), hour=max(0, min(int(b.get('hour', 8)), 23)))
-        S.OWN.kv_set('reports_cfg', c)
+        ctx.OWN.kv_set('reports_cfg', c)
         return dict(ok=True, config=c)

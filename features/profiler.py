@@ -11,7 +11,7 @@ import time
 from core.files import jload, jsave
 from core.logutil import log
 
-S = None
+ctx = None
 
 
 PF_ALL = ['Unknown', 'DriveRail', 'ChargeState', 'BmsFullchargecomplete', 'VehicleSpeed', 'Odometer', 'PackVoltage', 'PackCurrent', 'Soc', 'DCDCEnable', 'Gear', 'IsolationResistance', 'PedalPosition', 'BrakePedal', 'DiStateR', 'DiHeatsinkTR', 'DiAxleSpeedR', 'DiTorquemotor', 'DiStatorTempR', 'DiVBatR', 'DiMotorCurrentR', 'Location', 'GpsState', 'GpsHeading', 'NumBrickVoltageMax', 'BrickVoltageMax', 'NumBrickVoltageMin', 'BrickVoltageMin', 'NumModuleTempMax', 'ModuleTempMax', 'NumModuleTempMin', 'ModuleTempMin', 'RatedRange', 'Hvil', 'DCChargingEnergyIn', 'DCChargingPower', 'ACChargingEnergyIn', 'ACChargingPower', 'ChargeLimitSoc', 'FastChargerPresent', 'EstBatteryRange', 'IdealBatteryRange', 'BatteryLevel', 'TimeToFullCharge', 'ScheduledChargingStartTime', 'ScheduledChargingPending', 'ScheduledDepartureTime', 'PreconditioningEnabled', 'ScheduledChargingMode', 'ChargeAmps', 'ChargeEnableRequest', 'ChargerPhases', 'ChargePortColdWeatherMode', 'ChargeCurrentRequest', 'ChargeCurrentRequestMax', 'BatteryHeaterOn', 'NotEnoughPowerToHeat', 'SuperchargerSessionTripPlanner', 'DoorState', 'Locked', 'FdWindow', 'FpWindow', 'RdWindow', 'RpWindow', 'VehicleName', 'SentryMode', 'SpeedLimitMode', 'CurrentLimitMph', 'Version', 'TpmsPressureFl', 'TpmsPressureFr', 'TpmsPressureRl', 'TpmsPressureRr', 'SemitruckTpmsPressureRe1L0', 'SemitruckTpmsPressureRe1L1', 'SemitruckTpmsPressureRe1R0', 'SemitruckTpmsPressureRe1R1', 'SemitruckTpmsPressureRe2L0', 'SemitruckTpmsPressureRe2L1', 'SemitruckTpmsPressureRe2R0', 'SemitruckTpmsPressureRe2R1', 'TpmsLastSeenPressureTimeFl', 'TpmsLastSeenPressureTimeFr', 'TpmsLastSeenPressureTimeRl', 'TpmsLastSeenPressureTimeRr', 'InsideTemp', 'OutsideTemp', 'SeatHeaterLeft', 'SeatHeaterRight', 'SeatHeaterRearLeft', 'SeatHeaterRearRight', 'SeatHeaterRearCenter', 'AutoSeatClimateLeft', 'AutoSeatClimateRight', 'DriverSeatBelt', 'PassengerSeatBelt', 'DriverSeatOccupied', 'SemitruckPassengerSeatFoldPosition', 'LateralAcceleration', 'LongitudinalAcceleration', 'Deprecated_2', 'CruiseSetSpeed', 'LifetimeEnergyUsed', 'LifetimeEnergyUsedDrive', 'SemitruckTractorParkBrakeStatus', 'SemitruckTrailerParkBrakeStatus', 'BrakePedalPos', 'RouteLastUpdated', 'RouteLine', 'MilesToArrival', 'MinutesToArrival', 'OriginLocation', 'DestinationLocation', 'CarType', 'Trim', 'ExteriorColor', 'RoofColor', 'ChargePort', 'ChargePortLatch', 'Experimental_1', 'Experimental_2', 'Experimental_3', 'Experimental_4', 'GuestModeEnabled', 'PinToDriveEnabled', 'PairedPhoneKeyAndKeyFobQty', 'CruiseFollowDistance', 'AutomaticBlindSpotCamera', 'BlindSpotCollisionWarningChime', 'SpeedLimitWarning', 'ForwardCollisionWarning', 'LaneDepartureAvoidance', 'EmergencyLaneDepartureAvoidance', 'AutomaticEmergencyBrakingOff', 'LifetimeEnergyGainedRegen', 'DiStateF', 'DiStateREL', 'DiStateRER', 'DiHeatsinkTF', 'DiHeatsinkTREL', 'DiHeatsinkTRER', 'DiAxleSpeedF', 'DiAxleSpeedREL', 'DiAxleSpeedRER', 'DiSlaveTorqueCmd', 'DiTorqueActualR', 'DiTorqueActualF', 'DiTorqueActualREL', 'DiTorqueActualRER', 'DiStatorTempF', 'DiStatorTempREL', 'DiStatorTempRER', 'DiVBatF', 'DiVBatREL', 'DiVBatRER', 'DiMotorCurrentF', 'DiMotorCurrentREL', 'DiMotorCurrentRER', 'EnergyRemaining', 'ServiceMode', 'BMSState', 'GuestModeMobileAccessState', 'Deprecated_1', 'DestinationName', 'DiInverterTR', 'DiInverterTF', 'DiInverterTREL', 'DiInverterTRER', 'Experimental_5', 'Experimental_6', 'Experimental_7', 'Experimental_8', 'Experimental_9', 'Experimental_10', 'Experimental_11', 'Experimental_12', 'Experimental_13', 'Experimental_14', 'Experimental_15', 'DetailedChargeState', 'CabinOverheatProtectionMode', 'CabinOverheatProtectionTemperatureLimit', 'CenterDisplay', 'ChargePortDoorOpen', 'ChargerVoltage', 'ChargingCableType', 'ClimateKeeperMode', 'DefrostForPreconditioning', 'DefrostMode', 'EfficiencyPackage', 'EstimatedHoursToChargeTermination', 'EuropeVehicle', 'ExpectedEnergyPercentAtTripArrival', 'FastChargerType', 'HomelinkDeviceCount', 'HomelinkNearby', 'HvacACEnabled', 'HvacAutoMode', 'HvacFanSpeed', 'HvacFanStatus', 'HvacLeftTemperatureRequest', 'HvacPower', 'HvacRightTemperatureRequest', 'HvacSteeringWheelHeatAuto', 'HvacSteeringWheelHeatLevel', 'OffroadLightbarPresent', 'PowershareHoursLeft', 'PowershareInstantaneousPowerKW', 'PowershareStatus', 'PowershareStopReason', 'PowershareType', 'RearDisplayHvacEnabled', 'RearSeatHeaters', 'RemoteStartEnabled', 'RightHandDrive', 'RouteTrafficMinutesDelay', 'SoftwareUpdateDownloadPercentComplete', 'SoftwareUpdateExpectedDurationMinutes', 'SoftwareUpdateInstallationPercentComplete', 'SoftwareUpdateScheduledStartTime', 'SoftwareUpdateVersion', 'TonneauOpenPercent', 'TonneauPosition', 'TonneauTentMode', 'TpmsHardWarnings', 'TpmsSoftWarnings', 'ValetModeEnabled', 'WheelType', 'WiperHeatEnabled', 'LocatedAtHome', 'LocatedAtWork', 'LocatedAtFavorite', 'SettingDistanceUnit', 'SettingTemperatureUnit', 'Setting24HourTime', 'SettingTirePressureUnit', 'SettingChargeUnit', 'ClimateSeatCoolingFrontLeft', 'ClimateSeatCoolingFrontRight', 'LightsHazardsActive', 'LightsTurnSignal', 'LightsHighBeams', 'MediaPlaybackStatus', 'MediaPlaybackSource', 'MediaAudioVolume', 'MediaNowPlayingDuration', 'MediaNowPlayingElapsed', 'MediaNowPlayingArtist', 'MediaNowPlayingTitle', 'MediaNowPlayingAlbum', 'MediaNowPlayingStation', 'MediaAudioVolumeIncrement', 'MediaAudioVolumeMax', 'SunroofInstalled', 'SeatVentEnabled', 'RearDefrostEnabled', 'ChargeRateMilePerHour', 'Deprecated_3', 'MilesSinceReset', 'SelfDrivingMilesSinceReset', 'GpsAccuracyMeters', 'LifetimeEnergyChargedKwh', 'BrickSocMinPercent', 'NominalFullPackEnergyKwh', 'GradeEstimatePercent', 'MaxSpeedToReachDestinationMph', 'SoftwareUpdateAvailable', 'SoftwareUpdateInProgress', 'RemoteStartActive', 'SemiCruiseSpeedLimitMph', 'Cabin12vPortKeepOn', 'Cabin48vPortKeepOn']
@@ -87,7 +87,7 @@ def tel_live(vin, updates):
     Masina le trimite singura, oriunde ar fi si cat ar dormi TeslaMate (care atunci nu o mai intreaba)."""
     car = TEL_VIN_CAR.get(vin)
     if car is None:
-        car = next((c for c in list(S.LIVE) if S.vin_for(c) == vin), None) if vin else (next(iter(S.LIVE), None) if len(S.LIVE) == 1 else None)
+        car = next((c for c in list(ctx.LIVE) if ctx.vin_for(c) == vin), None) if vin else (next(iter(ctx.LIVE), None) if len(ctx.LIVE) == 1 else None)
         if car is None:
             return
         if vin:
@@ -95,23 +95,23 @@ def tel_live(vin, updates):
     norm = lambda s: str(s).lower().replace('_', '')
     for k, v in updates:
         if k == 'Locked' and isinstance(v, bool):
-            S.live_apply(car, 'locked', v)
+            ctx.live_apply(car, 'locked', v)
         elif k == 'DoorState' and isinstance(v, dict):
             d = {norm(a): b for a, b in v.items() if isinstance(b, bool)}
             doors = [d[x] for x in ('driverfront', 'driverrear', 'passengerfront', 'passengerrear') if x in d]
             if doors:
-                S.live_apply(car, 'doors_open', any(doors))
+                ctx.live_apply(car, 'doors_open', any(doors))
             if 'trunkfront' in d:
-                S.live_apply(car, 'frunk_open', d['trunkfront'])
+                ctx.live_apply(car, 'frunk_open', d['trunkfront'])
             if 'trunkrear' in d:
-                S.live_apply(car, 'trunk_open', d['trunkrear'])
+                ctx.live_apply(car, 'trunk_open', d['trunkrear'])
         elif k in ('FdWindow', 'FpWindow', 'RdWindow', 'RpWindow') and isinstance(v, str):
             s = norm(v)
             if 'unknown' in s:
                 continue
             TEL_WINDOWS[(car, k)] = 'closed' in s
             if all((car, w) in TEL_WINDOWS for w in ('FdWindow', 'FpWindow', 'RdWindow', 'RpWindow')):
-                S.live_apply(car, 'windows_open', not all(TEL_WINDOWS[(car, w)] for w in ('FdWindow', 'FpWindow', 'RdWindow', 'RpWindow')))
+                ctx.live_apply(car, 'windows_open', not all(TEL_WINDOWS[(car, w)] for w in ('FdWindow', 'FpWindow', 'RdWindow', 'RpWindow')))
 
 
 TEL_LIVE_FIELDS = ('DoorState', 'Locked', 'FdWindow', 'FpWindow', 'RdWindow', 'RpWindow')
@@ -181,14 +181,14 @@ def pf_session_save():
 
 
 def pf_cfg_get(vin):
-    c, r = S.vehicle_call(vin, 'fleet_telemetry_config', method='GET')
+    c, r = ctx.vehicle_call(vin, 'fleet_telemetry_config', method='GET')
     resp = r.get('response') or {}
     return (resp.get('config') if c == 200 else None), resp, c
 
 
 def pf_cfg_post(vin, cfg):
     cfg = {k: v for k, v in cfg.items() if k not in ('iss', 'aud')}
-    c, r = S.http(S.FL['proxy'] + '/api/1/vehicles/fleet_telemetry_config', {'config': cfg, 'vins': [vin]}, headers={'Authorization': 'Bearer ' + S.access_token()}, ctx=S.proxy_ctx(), timeout=40)
+    c, r = ctx.http(ctx.FL['proxy'] + '/api/1/vehicles/fleet_telemetry_config', {'config': cfg, 'vins': [vin]}, headers={'Authorization': 'Bearer ' + ctx.access_token()}, ctx=ctx.proxy_ctx(), timeout=40)
     resp = r.get('response') or {}
     ok = c == 200 and resp.get('updated_vehicles', 0) >= 1
     return ok, (resp.get('skipped_vehicles') or r.get('error') or r.get('raw') or resp or r)
@@ -212,32 +212,32 @@ def pf_start(car, profile, minutes):
     minutes = int(max(1, min(minutes, 30)))
     if PF['session']:
         raise RuntimeError('Există deja o sesiune activă — oprește-o mai întâi.')
-    if not (PF['sim'] or S.DEMO_ONLY):
-        hc = S.has_cars()
+    if not (PF['sim'] or ctx.DEMO_ONLY):
+        hc = ctx.has_cars()
         if hc is None:
             raise RuntimeError('Baza de date TeslaMate nu răspunde — nu pornesc profilerul.')
         if not hc:
             PF['sim'] = True
     names = pf_fields(profile)
-    if PF['sim'] or S.DEMO_ONLY:
+    if PF['sim'] or ctx.DEMO_ONLY:
         PF['session'] = dict(profile=profile, started=time.time(), until=time.time() + minutes * 60, fields=len(names), sim=True)
         PF['values'].clear(); PF['hist'].clear(); PF['log'].clear()
         threading.Thread(target=pf_simulate, args=(profile,), daemon=True).start()
         pf_broadcast(dict(status=pf_status()))
         return dict(ok=True, sim=True, fields=len(names))
-    vin = S.vin_for(car)
+    vin = ctx.vin_for(car)
     if not vin:
         raise RuntimeError('Nu există VIN în TeslaMate.')
     base, resp, code = pf_cfg_get(vin)
     if not base:
         raise RuntimeError('Nu pot citi configurația de telemetrie a mașinii (%s). Telemetria trebuie configurată întâi (hostname/ca).' % code)
     prof_like = sum(1 for f in ((base or {}).get('fields') or {}).values() if isinstance(f, dict) and f.get('interval_seconds') == 1) >= 40
-    have_base = os.path.exists(S.DATA_DIR + '/profiler_base.json')
+    have_base = os.path.exists(ctx.DATA_DIR + '/profiler_base.json')
     if prof_like and not have_base:
         raise RuntimeError('Mașina pare să fie încă pe configurația profilerului, iar configurația de bază (Sentry) nu mai există. Nu pornesc o sesiune nouă: restabilește telemetria din serverul de telemetrie.')
     if not (prof_like and have_base):                  # daca masina e inca pe config. de profiler dintr-o sesiune nerestaurata, pastram baza veche
         try:
-            jsave(S.DATA_DIR + '/profiler_base.json', base)    # configuratia de dinainte (Sentry), la care se revine la oprire
+            jsave(ctx.DATA_DIR + '/profiler_base.json', base)    # configuratia de dinainte (Sentry), la care se revine la oprire
         except Exception as e:  # noqa
             log('profiler base save:', e, flush=True)
     fields = {n: {'interval_seconds': 1} for n in names}
@@ -267,12 +267,12 @@ def pf_start(car, profile, minutes):
         raise RuntimeError('Tesla a refuzat configurația: %s' % msg[:400])
     else:
         raise RuntimeError('Tesla a refuzat configurația (prea multe corecturi).')
-    asleep = S.LIVE.get(car, {}).get('state') in ('asleep', 'offline', None)
+    asleep = ctx.LIVE.get(car, {}).get('state') in ('asleep', 'offline', None)
     PF['session'] = dict(profile=profile, started=time.time(), until=time.time() + minutes * 60, fields=len(fields), vin_tail=vin[-4:], dropped=dropped[:60], waking=asleep)
     if asleep:                                  # masina adormita nu aplica configuratia si nu trimite nimic: o trezim (BLE sau Fleet), ca Tessie
         def wake():
             try:
-                S.run_command(car, 'wake')
+                ctx.run_command(car, 'wake')
             except Exception as e:  # noqa
                 log('profiler wake:', e, flush=True)
             if PF['session']:
@@ -296,8 +296,8 @@ def pf_stop(car=1, reason='', force=False):
     err = ''
     if not se.get('sim'):
         try:
-            vin = S.vin_for(car)
-            base = jload(S.DATA_DIR + '/profiler_base.json', None)
+            vin = ctx.vin_for(car)
+            base = jload(ctx.DATA_DIR + '/profiler_base.json', None)
             if not base:
                 raise RuntimeError('lipseste configuratia de baza a telemetriei (profiler_base.json)')
             ok, info = pf_cfg_post(vin, base)
@@ -308,7 +308,7 @@ def pf_stop(car=1, reason='', force=False):
     if not err:
         PF['session'] = None
         pf_session_save()
-    PF['sim'] = False if not S.DEMO_ONLY and S.has_cars() else PF['sim']
+    PF['sim'] = False if not ctx.DEMO_ONLY and ctx.has_cars() else PF['sim']
     pf_broadcast(dict(status=pf_status()))
     return dict(ok=not err, reason=err, was_active=True)
 
@@ -372,11 +372,11 @@ PROVIDES = ()
 # --- /dependente ---
 
 
-def init(S_):
-    global S
-    S = S_
+def init(ctx_):
+    global ctx
+    ctx = ctx_
     global PFILE
-    PFILE = S.DATA_DIR + '/profiler.json'
+    PFILE = ctx.DATA_DIR + '/profiler.json'
     for n in EXPORTS:
-        setattr(S, n, globals()[n])
+        setattr(ctx, n, globals()[n])
     pf_session_load()

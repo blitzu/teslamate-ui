@@ -145,26 +145,26 @@ PROVIDES = ()
 # --- /dependente ---
 
 
-def init(S):
-    @S.route('GET', '/api/costs')
+def init(ctx):
+    @ctx.route('GET', '/api/costs')
     def api(h, a):
-        hc = S.has_cars()
+        hc = ctx.has_cars()
         if hc is None:
-            raise S.DBDown()
+            raise ctx.DBDown()
         if hc is False:
             return dict(empty=True)
         car = int(a.get('car', 1))
-        lo, hi, _ = S.list_filters(a, 'drive')
-        charges = S.charges(car, 100000, 0, None, lo, hi, None, budget=60)       # lantul unic de cost (features: server.charges): real din Home Assistant pentru cat apuca sa citeasca, restul din cache
-        without = S.decorate(S._charges_rows(car, 100000, 0, lo=lo, hi=hi))      # acelasi lant, fara costul real din HA: ce ar fi iesit la tariful din TeslaMate
-        drives = S.drives(car, 100000, 0, lo, hi)
-        dc = getattr(S, 'DRIVECOST', None)
+        lo, hi, _ = ctx.list_filters(a, 'drive')
+        charges = ctx.charges(car, 100000, 0, None, lo, hi, None, budget=60)       # lantul unic de cost (features: server.charges): real din Home Assistant pentru cat apuca sa citeasca, restul din cache
+        without = ctx.decorate(ctx._charges_rows(car, 100000, 0, lo=lo, hi=hi))      # acelasi lant, fara costul real din HA: ce ar fi iesit la tariful din TeslaMate
+        drives = ctx.drives(car, 100000, 0, lo, hi)
+        dc = getattr(ctx, 'DRIVECOST', None)
         try:
             costs = dc.costs(car, False) if dc else {}
         except Exception:  # noqa
             costs = {}
         idle, skipped = None, None
-        idle_fn = getattr(S, 'IDLEUSE', None)
+        idle_fn = getattr(ctx, 'IDLEUSE', None)
         starts = [_when(x.get('start_date')) for x in list(charges) + list(drives) if x.get('start_date')]
         first = lo or (min(w for w in starts if w) if any(starts) else None)
         if idle_fn and first:
@@ -174,11 +174,11 @@ def init(S):
                 try:
                     idle = idle_fn(car, first, hi)
                 except Exception as e:  # noqa
-                    S.log('costuri: consum in stationare:', str(e)[:100], flush=True)
+                    ctx.log('costuri: consum in stationare:', str(e)[:100], flush=True)
                     skipped = 'error'
         try:
             import zoneinfo
-            tz = zoneinfo.ZoneInfo(S.LOCAL_TZ)
+            tz = zoneinfo.ZoneInfo(ctx.LOCAL_TZ)
         except Exception:  # noqa
             tz = None
         out = summarize(charges, drives, costs, idle, lo, hi, tz=tz)

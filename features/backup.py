@@ -47,17 +47,17 @@ def conv(v):
 
 class PgSource:
     """Sursa reala: Postgres-ul TeslaMate. Citeste cu un cursor pe server, in loturi."""
-    def __init__(self, S):
-        self.S = S
+    def __init__(self, ctx):
+        self.ctx = ctx
         self.cn = None
 
     def __enter__(self):
         import psycopg2
-        self.S.DB_SEM.acquire()
+        self.ctx.DB_SEM.acquire()
         try:
-            self.cn = psycopg2.connect(options='-c statement_timeout=600000 -c default_transaction_read_only=on', **self.S.DB)
+            self.cn = psycopg2.connect(options='-c statement_timeout=600000 -c default_transaction_read_only=on', **self.ctx.DB)
         except Exception:
-            self.S.DB_SEM.release()
+            self.ctx.DB_SEM.release()
             raise
         return self
 
@@ -65,7 +65,7 @@ class PgSource:
         try:
             self.cn.close()
         finally:
-            self.S.DB_SEM.release()
+            self.ctx.DB_SEM.release()
 
     def columns(self, table):
         with self.cn.cursor() as cur:
@@ -96,11 +96,11 @@ class PgSource:
 
 
 class Backup:
-    def __init__(self, S, path=None, snapdir=None):
+    def __init__(self, ctx, path=None, snapdir=None):
         from .store import Store
-        self.S = S
-        self.path = path or (S.DATA_DIR + '/teslamate_backup.db')
-        self.snapdir = snapdir or (S.DATA_DIR + '/backups')
+        self.ctx = ctx
+        self.path = path or (ctx.DATA_DIR + '/teslamate_backup.db')
+        self.snapdir = snapdir or (ctx.DATA_DIR + '/backups')
         self.db = Store(self.path)
         self.lock = threading.Lock()
         self.running = False
@@ -147,7 +147,7 @@ class Backup:
         try:
             own = src is None
             if own:
-                src = PgSource(self.S)
+                src = PgSource(self.ctx)
                 src.__enter__()
             try:
                 for t in TABLES:
@@ -157,7 +157,7 @@ class Backup:
                             res[t] = r
                     except Exception as e:  # noqa
                         err = (err + '; ' if err else '') + '%s: %s' % (t, e)
-                        self.S.log('backup %s: %s' % (t, e))
+                        self.ctx.log('backup %s: %s' % (t, e))
                         try:
                             if getattr(src, 'cn', None) is not None:
                                 src.cn.rollback()                      # o tranzactie esuata ar strica si tabelele urmatoare
@@ -168,7 +168,7 @@ class Backup:
                     src.__exit__()
         except Exception as e:  # noqa
             err = str(e)[:200]
-            self.S.log('backup: %s' % e)
+            self.ctx.log('backup: %s' % e)
         finally:
             self.running = False
             self.lock.release()
@@ -179,7 +179,7 @@ class Backup:
     def snapshot_app_files(self):
         """Costurile / furnizorii introdusi manual la incarcari (`charge_meta.json`) exista doar in aplicatie, nu in TeslaMate: o copie pe zi, pastrata KEEP_SNAPSHOTS zile,
         ca sa nu se piarda odata cu discul sau o stergere accidentala. Intoarce numele copiei de azi (sau None daca fisierul nu exista)."""
-        src = getattr(self.S, 'METAFILE', None) or (self.S.DATA_DIR + '/charge_meta.json')
+        src = getattr(self.ctx, 'METAFILE', None) or (self.ctx.DATA_DIR + '/charge_meta.json')
         if not os.path.exists(src):
             return None
         dst = os.path.join(self.snapdir, 'charge_meta-%s.json' % dt.date.today().strftime('%Y%m%d'))
@@ -247,15 +247,15 @@ PROVIDES = ('BACKUP',)
 # --- /dependente ---
 
 
-def init(S):
-    B = Backup(S)
-    S.BACKUP = B
+def init(ctx):
+    B = Backup(ctx)
+    ctx.BACKUP = B
 
     def loop():
         time.sleep(45)
         last_snap = ''
         while True:
-            if S.has_cars():
+            if ctx.has_cars():
                 B.sync()
                 today = dt.date.today().isoformat()
                 if today != last_snap and dt.datetime.now().hour >= 3:
@@ -263,38 +263,38 @@ def init(S):
                         B.snapshot()
                         last_snap = today
                     except Exception as e:  # noqa
-                        S.log('backup instantaneu: %s' % e)
+                        ctx.log('backup instantaneu: %s' % e)
             time.sleep(SYNC_EVERY)
 
-    S.BG_TASKS.append(loop)
+    ctx.BG_TASKS.append(loop)
 
-    @S.route('GET', '/api/backup/status', role='admin')
+    @ctx.route('GET', '/api/backup/status', role='admin')
     def status(h, a):
         return B.status()
 
-    @S.route('POST', '/api/backup/sync', pin=True, role='admin')
+    @ctx.route('POST', '/api/backup/sync', pin=True, role='admin')
     def sync_now(h, body):
         if B.running:
             return dict(ok=False, reason='O sincronizare rulează deja.')
         threading.Thread(target=B.sync, daemon=True).start()
         return dict(ok=True, started=True)
 
-    @S.route('POST', '/api/backup/download', pin=True, role='admin')
+    @ctx.route('POST', '/api/backup/download', pin=True, role='admin')
     def download(h, body):
         what = body.get('what')
         if what == 'teslamate':
             path, name = B.copy_for_download(), 'teslamate-backup.db'
         elif what == 'app':
-            tmp = S.DATA_DIR + '/app.db.dl-%d-%s' % (time.time_ns(), os.urandom(3).hex())
+            tmp = ctx.DATA_DIR + '/app.db.dl-%d-%s' % (time.time_ns(), os.urandom(3).hex())
             os.close(os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
-            with S.OWN.lock:
+            with ctx.OWN.lock:
                 dst = sqlite3.connect(tmp)
                 try:
-                    S.OWN.conn().backup(dst)
+                    ctx.OWN.conn().backup(dst)
                 finally:
                     dst.close()
             path, name = tmp, 'tesla-ui-app.db'
         else:
             raise ValueError('what = teslamate | app')
-        S.log('audit: descarcare backup %s rol=%s ip=%s' % (what, h.role, h.client_ip()))
-        return S.Raw(path=path, ctype='application/octet-stream', headers={'Content-Disposition': 'attachment; filename="%s"' % name}, delete=True)
+        ctx.log('audit: descarcare backup %s rol=%s ip=%s' % (what, h.role, h.client_ip()))
+        return ctx.Raw(path=path, ctype='application/octet-stream', headers={'Content-Disposition': 'attachment; filename="%s"' % name}, delete=True)

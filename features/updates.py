@@ -9,12 +9,12 @@ import urllib
 from core.files import jload, jsave
 from core.logutil import log
 
-S = None
+ctx = None
 
 
 def _read_version():
     try:
-        with open(os.path.join(os.path.dirname(os.path.abspath(S.__file__)), 'VERSION')) as f:
+        with open(os.path.join(os.path.dirname(os.path.abspath(ctx.__file__)), 'VERSION')) as f:
             return f.read().strip() or '0.0.0'
     except OSError:
         return '0.0.0'
@@ -36,38 +36,38 @@ def ver_tuple(v):
 
 
 def update_cfg_on():
-    return str(S.cget('update_check', 'UPDATE_CHECK', '1')).lower() in ('1', 'true')
+    return str(ctx.cget('update_check', 'UPDATE_CHECK', '1')).lower() in ('1', 'true')
 
 
 def update_enabled():
-    return S.update_cfg_on() and not S.APP_VERSION.endswith('-private')
+    return ctx.update_cfg_on() and not ctx.APP_VERSION.endswith('-private')
 
 
 def update_newer():
-    return bool(S.UPD['latest']) and S.ver_tuple(S.UPD['latest']) > S.ver_tuple(S.APP_VERSION)
+    return bool(ctx.UPD['latest']) and ctx.ver_tuple(ctx.UPD['latest']) > ctx.ver_tuple(ctx.APP_VERSION)
 
 
 def update_check():
     """Intreaba GitHub care e ultimul release (o cerere fara date personale); notifica o singura data per versiune noua."""
     try:
-        r = json.loads(S._get_text('https://api.github.com/repos/%s/releases/latest' % UPDATE_REPO, 20))
+        r = json.loads(ctx._get_text('https://api.github.com/repos/%s/releases/latest' % UPDATE_REPO, 20))
         tag = str(r.get('tag_name') or '')
         if not tag:
             raise ValueError('niciun release publicat')
         with ULOCK:
-            S.UPD.update(latest=tag.lstrip('v'), url=str(r.get('html_url') or ''), notes=str(r.get('body') or '')[:2000], published=str(r.get('published_at') or ''), checked=int(time.time()), error='')
-            newer = S.update_newer()
-            first = newer and S.UPD['notified'] != S.UPD['latest']
+            ctx.UPD.update(latest=tag.lstrip('v'), url=str(r.get('html_url') or ''), notes=str(r.get('body') or '')[:2000], published=str(r.get('published_at') or ''), checked=int(time.time()), error='')
+            newer = ctx.update_newer()
+            first = newer and ctx.UPD['notified'] != ctx.UPD['latest']
             if first:
-                S.UPD['notified'] = S.UPD['latest']
-            jsave(S.UPDFILE, dict(S.UPD))
-        if first and S.nset_load().get('app_update', True):
-            S.notify('app_update', '🆕 Versiune nouă: v%s' % S.UPD['latest'], 'Ai v%s. Deschide Setări → Versiune și actualizări%s.' % (S.APP_VERSION, ' și apasă „Actualizează acum”' if S.updater_conn()[0] else ' ca să vezi ce s-a schimbat'))
-        return dict(ok=True, latest=S.UPD['latest'], newer=newer)
+                ctx.UPD['notified'] = ctx.UPD['latest']
+            jsave(ctx.UPDFILE, dict(ctx.UPD))
+        if first and ctx.nset_load().get('app_update', True):
+            ctx.notify('app_update', '🆕 Versiune nouă: v%s' % ctx.UPD['latest'], 'Ai v%s. Deschide Setări → Versiune și actualizări%s.' % (ctx.APP_VERSION, ' și apasă „Actualizează acum”' if ctx.updater_conn()[0] else ' ca să vezi ce s-a schimbat'))
+        return dict(ok=True, latest=ctx.UPD['latest'], newer=newer)
     except Exception as e:  # noqa
         msg = 'niciun release publicat încă' if (isinstance(e, urllib.error.HTTPError) and e.code == 404) else str(e)[:200]
         with ULOCK:
-            S.UPD.update(error=msg, checked=int(time.time()))
+            ctx.UPD.update(error=msg, checked=int(time.time()))
         log('verificare versiune: %s' % msg)
         return dict(ok=False, reason=msg)
 
@@ -75,8 +75,8 @@ def update_check():
 def update_loop():
     time.sleep(90)
     while True:
-        if S.update_enabled():
-            S.update_check()
+        if ctx.update_enabled():
+            ctx.update_check()
         time.sleep(12 * 3600)
 
 
@@ -86,14 +86,14 @@ UPD_DEFAULT_URL = 'http://updater:8080/update'
 
 def updater_conn():
     """(adresa, token) al updater-ului: cel setat de utilizator (ex. Watchtower); altfel updater-ul inclus in stack, gasit prin fisierul de token pe care si-l creeaza singur."""
-    url = str(S.cget('update_webhook', 'UPDATE_WEBHOOK', ''))
-    tok = str(S.cget('update_token', 'UPDATE_TOKEN', ''))
+    url = str(ctx.cget('update_webhook', 'UPDATE_WEBHOOK', ''))
+    tok = str(ctx.cget('update_token', 'UPDATE_TOKEN', ''))
     if not url and not tok:
         try:
-            with open(S.UPD_TOKEN_FILE) as f:
+            with open(ctx.UPD_TOKEN_FILE) as f:
                 t = f.read().strip()
             if t:
-                return S.UPD_DEFAULT_URL, t
+                return ctx.UPD_DEFAULT_URL, t
         except OSError:
             pass
     return url, tok
@@ -101,11 +101,11 @@ def updater_conn():
 
 def update_apply():
     """Cere actualizarea unui updater extern (ex. Watchtower HTTP API): aplicatia nu are acces la Docker si nu isi poate inlocui singura containerul."""
-    url, tok = S.updater_conn()
+    url, tok = ctx.updater_conn()
     if not url:
         return dict(ok=False, reason='Nu e configurat niciun updater (Setări → Actualizări).')
     try:
-        c, r = S.http(url, None, headers=({'Authorization': 'Bearer ' + tok} if tok else {}), method='POST', timeout=300)
+        c, r = ctx.http(url, None, headers=({'Authorization': 'Bearer ' + tok} if tok else {}), method='POST', timeout=300)
     except Exception as e:  # noqa
         import http.client as _hc
         cause = getattr(e, 'reason', e)
@@ -118,7 +118,7 @@ def update_apply():
 def changelog_entries(limit=8):
     """Intrarile din CHANGELOG.md (de langa server.py): [{version, date, notes}], cele mai noi primele."""
     try:
-        with open(os.path.join(os.path.dirname(os.path.abspath(S.__file__)), 'CHANGELOG.md'), encoding='utf-8') as f:
+        with open(os.path.join(os.path.dirname(os.path.abspath(ctx.__file__)), 'CHANGELOG.md'), encoding='utf-8') as f:
             txt = f.read()
     except OSError:
         return []
@@ -130,9 +130,9 @@ def changelog_entries(limit=8):
 
 def version_info():
     with ULOCK:
-        u = dict(S.UPD)
-    return dict(version=S.APP_VERSION, commit=S.BUILD_COMMIT, repo=UPDATE_REPO, check=S.update_cfg_on(), private=S.APP_VERSION.endswith('-private'), latest=u['latest'], newer=S.update_newer(),
-                url=u['url'], notes=u['notes'], published=u['published'], checked=u['checked'], error=u['error'], can_apply=bool(S.updater_conn()[0]), builtin_updater=S.updater_conn()[0] == S.UPD_DEFAULT_URL)
+        u = dict(ctx.UPD)
+    return dict(version=ctx.APP_VERSION, commit=ctx.BUILD_COMMIT, repo=UPDATE_REPO, check=ctx.update_cfg_on(), private=ctx.APP_VERSION.endswith('-private'), latest=u['latest'], newer=ctx.update_newer(),
+                url=u['url'], notes=u['notes'], published=u['published'], checked=u['checked'], error=u['error'], can_apply=bool(ctx.updater_conn()[0]), builtin_updater=ctx.updater_conn()[0] == ctx.UPD_DEFAULT_URL)
 
 
 EXPORTS = ['APP_VERSION', 'BUILD_COMMIT', 'ULOCK', 'UPD', 'UPDATE_REPO', 'UPDFILE', 'UPD_DEFAULT_URL', 'UPD_TOKEN_FILE', '_read_version', 'changelog_entries', 'update_apply', 'update_cfg_on', 'update_check', 'update_enabled', 'update_loop', 'update_newer', 'updater_conn', 'ver_tuple', 'version_info']
@@ -145,13 +145,13 @@ PROVIDES = ()
 # --- /dependente ---
 
 
-def init(S_):
-    global S
-    S = S_
+def init(ctx_):
+    global ctx
+    ctx = ctx_
     global APP_VERSION, UPDFILE, UPD_TOKEN_FILE
     APP_VERSION = _read_version()
-    UPDFILE = S.DATA_DIR + '/update.json'
-    UPD_TOKEN_FILE = S.DATA_DIR + '/updater.token'
+    UPDFILE = ctx.DATA_DIR + '/update.json'
+    UPD_TOKEN_FILE = ctx.DATA_DIR + '/updater.token'
     UPD.update({k: v for k, v in (jload(UPDFILE, {}) or {}).items() if k in UPD})        # starea retinuta de la ultima verificare
     for n in EXPORTS:
-        setattr(S, n, globals()[n])
+        setattr(ctx, n, globals()[n])

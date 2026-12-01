@@ -69,49 +69,49 @@ PROVIDES = ('TRIP_GAP',)
 # --- /dependente ---
 
 
-def init(S):
+def init(ctx):
     def set_gap(h):
-        S.TRIP_GAP = dt.timedelta(hours=h)
+        ctx.TRIP_GAP = dt.timedelta(hours=h)
 
-    gh = S.OWN.kv_get('trip_gap_h', 2)
+    gh = ctx.OWN.kv_get('trip_gap_h', 2)
     set_gap(gh if gh in (1, 2, 3, 4, 6, 12) else 2)
 
-    @S.route('GET', '/api/trips')
+    @ctx.route('GET', '/api/trips')
     def list_trips(h, a):
-        hc = S.has_cars()
+        hc = ctx.has_cars()
         if hc is None:
-            raise S.DBDown()
+            raise ctx.DBDown()
         days = max(1, min(int(a.get('days', 90)), 730))
         since = (dt.datetime.utcnow() - dt.timedelta(days=days)).isoformat()
         car = int(a.get('car', 1))
         if hc is False:
-            drives = [dict(d) for d in S.DEMO['drives']]
-            charges = S.decorate([dict(c) for c in S.DEMO['charges']])
+            drives = [dict(d) for d in ctx.DEMO['drives']]
+            charges = ctx.decorate([dict(c) for c in ctx.DEMO['charges']])
         else:
-            drives = S.drives(car, 5000, 0, dt.datetime.fromisoformat(since))
-            charges = S.charges(car, 3000, 0, None, dt.datetime.fromisoformat(since))
-        if S.DRIVECOST:
-            S.DRIVECOST.annotate(car, drives, hc is False)
-        trips = group(drives, charges, S.TRIP_GAP)
-        return dict(gap_h=int(S.TRIP_GAP.total_seconds() // 3600), trips=trips)
+            drives = ctx.drives(car, 5000, 0, dt.datetime.fromisoformat(since))
+            charges = ctx.charges(car, 3000, 0, None, dt.datetime.fromisoformat(since))
+        if ctx.DRIVECOST:
+            ctx.DRIVECOST.annotate(car, drives, hc is False)
+        trips = group(drives, charges, ctx.TRIP_GAP)
+        return dict(gap_h=int(ctx.TRIP_GAP.total_seconds() // 3600), trips=trips)
 
-    @S.route('POST', '/api/trips/gap', pin=True, role='admin')
+    @ctx.route('POST', '/api/trips/gap', pin=True, role='admin')
     def gap(h, b):
         v = int(b.get('hours', 2))
         if v not in (1, 2, 3, 4, 6, 12):
             raise ValueError('pauza: 1, 2, 3, 4, 6 sau 12 ore')
-        S.OWN.kv_set('trip_gap_h', v)
+        ctx.OWN.kv_set('trip_gap_h', v)
         set_gap(v)
         return dict(ok=True, gap_h=v)
 
-    @S.route('GET', '/api/trips/detail')
+    @ctx.route('GET', '/api/trips/detail')
     def detail(h, a):
-        hc = S.has_cars()
+        hc = ctx.has_cars()
         if hc is None:
-            raise S.DBDown()
+            raise ctx.DBDown()
         did = int(a['id'])
         car = int(a.get('car', 1))
-        data = S.demo_trip(did) if hc is False else S.trip(car, did)
+        data = ctx.demo_trip(did) if hc is False else ctx.trip(car, did)
         ids = [s['drive']['id'] for s in data['segments'] if s.get('drive')]
         # fara punctele complete in lista de curse; harta primeste punctele deja esantionate de trip()
         return dict(segments=data['segments'], stops=data['stops'], ids=ids)

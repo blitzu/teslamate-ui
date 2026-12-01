@@ -18,39 +18,39 @@ PROVIDES = ()
 # --- /dependente ---
 
 
-def init(S):
+def init(ctx):
     def consumption(car, a, b):
-        rows = S.q("""select d.distance, (d.start_ideal_range_km - d.end_ideal_range_km) * c.efficiency as kwh, d.outside_temp_avg t
+        rows = ctx.q("""select d.distance, (d.start_ideal_range_km - d.end_ideal_range_km) * c.efficiency as kwh, d.outside_temp_avg t
                       from drives d join cars c on c.id = d.car_id where d.car_id=%s and d.end_date is not null and d.start_date >= %s and d.start_date < %s""", (car, a, b))
         temps = [r['t'] for r in rows if r['t'] is not None]
         return dict(wh_km=wh_km(rows), km=round(sum(r['distance'] or 0 for r in rows)), temp=round(sum(temps) / len(temps), 1) if temps else None)
 
     def release_notes(car):
         """Notele versiunii curente, citite o data pe saptamana (si la schimbarea versiunii) si numai cat masina e treaza."""
-        live = S.LIVE.get(car, {})
+        live = ctx.LIVE.get(car, {})
         ver = live.get('version')
-        cached = S.OWN.kv_get('release_notes', {})
+        cached = ctx.OWN.kv_get('release_notes', {})
         fresh = cached.get('version') == ver and time.time() - cached.get('ts', 0) < 7 * 86400
         if fresh or live.get('state') not in ('online', 'charging', 'driving'):
             return cached
         try:
-            vin = S.vin_for(car)
-            code, r = S.vehicle_call(vin, 'release_notes', method='GET')
+            vin = ctx.vin_for(car)
+            code, r = ctx.vehicle_call(vin, 'release_notes', method='GET')
             notes = ((r.get('response') or {}).get('release_notes') or []) if code == 200 else []
             text = '\n\n'.join('%s\n%s' % (n.get('title') or '', n.get('description') or '') for n in notes).strip()
             cached = dict(version=ver, ts=time.time(), text=text[:4000], ok=code == 200)
-            S.OWN.kv_set('release_notes', cached)
+            ctx.OWN.kv_set('release_notes', cached)
         except Exception as e:  # noqa
-            S.log('note versiune: %s' % e)
+            ctx.log('note versiune: %s' % e)
         return cached
 
-    @S.route('GET', '/api/software')
+    @ctx.route('GET', '/api/software')
     def software(h, a):
-        hc = S.has_cars()
+        hc = ctx.has_cars()
         if hc is None:
-            raise S.DBDown()
+            raise ctx.DBDown()
         car = int(a.get('car', 1))
-        live = S.LIVE.get(car, {})
+        live = ctx.LIVE.get(car, {})
         if hc is False:
             now = dt.datetime.utcnow()
             return dict(current='2026.14.3', update_available=None, notes=dict(text='Demo: note de versiune.'), updates=[
@@ -58,7 +58,7 @@ def init(S):
                      before=dict(wh_km=148, km=900, temp=6.1), after=dict(wh_km=143, km=640, temp=4.8)),
                 dict(version='2026.8.9', start=(now - dt.timedelta(days=51)).isoformat(), end=(now - dt.timedelta(days=51, hours=-1)).isoformat(), minutes=44,
                      before=dict(wh_km=139, km=1100, temp=11.2), after=dict(wh_km=148, km=900, temp=6.1))])
-        rows = S.q('select version, start_date, end_date from updates where car_id=%s order by start_date desc limit 30', (car,))
+        rows = ctx.q('select version, start_date, end_date from updates where car_id=%s order by start_date desc limit 30', (car,))
         now = dt.datetime.utcnow()
         out = []
         for r in rows:

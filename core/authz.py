@@ -43,6 +43,24 @@ def decide(role, method, path, opts, viewer_get_ok, family_ok):
     return None
 
 
+DENY_MSG = dict(
+    viewer_page=lambda role: dict(error='forbidden', reason='Nu ai permisiunea pentru această pagină (rol: viewer).'),
+    fleet_login=lambda role: dict(error='Doar administratorul poate conecta contul Tesla.'),
+    action=lambda role: dict(ok=False, reason='Nu ai permisiunea pentru această acțiune (rol: %s).' % role),
+)
+
+
+def gate(role, method, path, opts, viewer_get_ok, family_ok):
+    """None = trece (sau nu se poate spune), altfel (corp, 403) cu mesajul potrivit rutei; aceeasi decizie ca `decide()`, nu a doua copie a regulilor."""
+    if decide(role, method, path, opts, viewer_get_ok, family_ok) is not False:
+        return None
+    if method == 'GET' and role == 'viewer' and path not in viewer_get_ok:
+        return DENY_MSG['viewer_page'](role), 403
+    if method == 'GET' and path == '/api/fleet/login':
+        return DENY_MSG['fleet_login'](role), 403
+    return DENY_MSG['action'](role), 403
+
+
 def observed_denied(code, body):
     """True = cererea a fost refuzata pentru rol; False = a trecut de poarta rolului (oricare ar fi rezultatul rutei); None = oprita de altceva (autentificare, PIN, origine, limita)."""
     if code in (401, 421, 415, 429):

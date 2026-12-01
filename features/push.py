@@ -55,12 +55,12 @@ PROVIDES = ('PUSH_DELIVER',)
 # --- /dependente ---
 
 
-def init(S):
-    S.OWN.migrate('push', ['create table push_subs (id integer primary key, endpoint text not null unique, p256dh text not null, auth text not null, role text, ua text, created real, last_ok real, fails integer default 0)'])
-    S.KIND_ROUTE.setdefault('test', '#/settings')
+def init(ctx):
+    ctx.OWN.migrate('push', ['create table push_subs (id integer primary key, endpoint text not null unique, p256dh text not null, auth text not null, role text, ua text, created real, last_ok real, fails integer default 0)'])
+    ctx.KIND_ROUTE.setdefault('test', '#/settings')
 
     def vapid():
-        v = S.OWN.kv_get('push_vapid')
+        v = ctx.OWN.kv_get('push_vapid')
         if v:
             return v
         from cryptography.hazmat.primitives import serialization
@@ -68,19 +68,19 @@ def init(S):
         k = ec.generate_private_key(ec.SECP256R1())
         v = dict(priv=k.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()).decode(),
                  pub=b64u(k.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)))
-        S.OWN.kv_set('push_vapid', v)
+        ctx.OWN.kv_set('push_vapid', v)
         return v
 
     def kinds():
         k = dict(DEFAULT_KINDS)
-        k.update({a: bool(b) for a, b in (S.OWN.kv_get('push_kinds', {}) or {}).items() if a in k})
+        k.update({a: bool(b) for a, b in (ctx.OWN.kv_get('push_kinds', {}) or {}).items() if a in k})
         return k
 
     def post(sub, payload, ttl=3600, urgency='normal'):
         import jwt
         v = vapid()
         u = urlparse(sub['endpoint'])
-        claims = dict(aud='%s://%s' % (u.scheme, u.netloc), exp=int(time.time()) + 12 * 3600, sub=S.APPURL if str(S.APPURL).startswith('https://') else 'mailto:noreply@example.com')
+        claims = dict(aud='%s://%s' % (u.scheme, u.netloc), exp=int(time.time()) + 12 * 3600, sub=ctx.APPURL if str(ctx.APPURL).startswith('https://') else 'mailto:noreply@example.com')
         tok = jwt.encode(claims, v['priv'], algorithm='ES256')
         req = urllib.request.Request(sub['endpoint'], data=encrypt(json.dumps(payload).encode(), sub['p256dh'], sub['auth']), method='POST',
                                      headers={'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', 'TTL': str(ttl), 'Urgency': urgency,
@@ -101,41 +101,41 @@ def init(S):
         if role:
             where.append('role=?')
             args.append(role)
-        subs = S.OWN.rows('select * from push_subs' + (' where ' + ' and '.join(where) if where else ''), tuple(args))
+        subs = ctx.OWN.rows('select * from push_subs' + (' where ' + ' and '.join(where) if where else ''), tuple(args))
         out = dict(sent=0, gone=0, failed=0)
         for s in subs:
             try:
                 code = post(s, payload, urgency=urgency)
             except Exception as e:  # noqa
-                S.log('push: %s' % type(e).__name__)
+                ctx.log('push: %s' % type(e).__name__)
                 code = 0
             if 200 <= code < 300:
-                S.OWN.run('update push_subs set last_ok=?, fails=0 where id=?', (time.time(), s['id']))
+                ctx.OWN.run('update push_subs set last_ok=?, fails=0 where id=?', (time.time(), s['id']))
                 out['sent'] += 1
             elif code in (404, 410):                                           # abonament expirat/revocat: il scot
-                S.OWN.run('delete from push_subs where id=?', (s['id'],))
+                ctx.OWN.run('delete from push_subs where id=?', (s['id'],))
                 out['gone'] += 1
             else:
                 out['failed'] += 1
-                S.OWN.run('update push_subs set fails=fails+1 where id=?', (s['id'],))
-        S.OWN.run('delete from push_subs where fails >= 20')
+                ctx.OWN.run('update push_subs set fails=fails+1 where id=?', (s['id'],))
+        ctx.OWN.run('delete from push_subs where fails >= 20')
         return out
 
     def sink(kind, title, msg, data):
-        if not kinds().get(kind) or not S.OWN.one('select 1 x from push_subs limit 1'):
+        if not kinds().get(kind) or not ctx.OWN.one('select 1 x from push_subs limit 1'):
             return
-        deliver(dict(title=title, body=msg, kind=kind, tag='tesla_' + kind + ('_%08x' % zlib.crc32(title.encode('utf-8')) if kind in ('alert', 'rule', 'maint') else ''), path=(data or {}).get('path') or S.KIND_ROUTE.get(kind, '#/car')), urgency='high' if kind in ('alert', 'rule') else 'normal', role='admin' if kind in ADMIN_ONLY else None)
+        deliver(dict(title=title, body=msg, kind=kind, tag='tesla_' + kind + ('_%08x' % zlib.crc32(title.encode('utf-8')) if kind in ('alert', 'rule', 'maint') else ''), path=(data or {}).get('path') or ctx.KIND_ROUTE.get(kind, '#/car')), urgency='high' if kind in ('alert', 'rule') else 'normal', role='admin' if kind in ADMIN_ONLY else None)
 
-    S.NOTIFY_SINKS.append(sink)
-    S.PUSH_DELIVER = deliver
+    ctx.NOTIFY_SINKS.append(sink)
+    ctx.PUSH_DELIVER = deliver
 
-    @S.route('GET', '/api/push/status', role='user')
+    @ctx.route('GET', '/api/push/status', role='user')
     def status(h, a):
-        n = S.OWN.one('select count(*) n from push_subs')['n']
-        mine = bool(a.get('endpoint')) and bool(S.OWN.one('select 1 x from push_subs where endpoint=?', (a['endpoint'],)))
+        n = ctx.OWN.one('select count(*) n from push_subs')['n']
+        mine = bool(a.get('endpoint')) and bool(ctx.OWN.one('select 1 x from push_subs where endpoint=?', (a['endpoint'],)))
         return dict(key=vapid()['pub'], devices=n, mine=mine, kinds=kinds())
 
-    @S.route('POST', '/api/push/subscribe', role='user')
+    @ctx.route('POST', '/api/push/subscribe', role='user')
     def subscribe(h, b):
         k = b.get('keys') or {}
         ep = b.get('endpoint')
@@ -146,24 +146,24 @@ def init(S):
                 raise ValueError
         except Exception:  # noqa
             raise ValueError('Chei de abonament invalide.')
-        n = S.OWN.one('select count(*) n from push_subs')['n']
-        if n >= 30 and not S.OWN.one('select 1 x from push_subs where endpoint=?', (ep,)):
+        n = ctx.OWN.one('select count(*) n from push_subs')['n']
+        if n >= 30 and not ctx.OWN.one('select 1 x from push_subs where endpoint=?', (ep,)):
             raise ValueError('Prea multe dispozitive (max 30). Scoate unele din Setări.')
-        S.OWN.run('insert into push_subs(endpoint, p256dh, auth, role, ua, created) values(?,?,?,?,?,?) on conflict(endpoint) do update set p256dh=excluded.p256dh, auth=excluded.auth, role=excluded.role, ua=excluded.ua, fails=0',
+        ctx.OWN.run('insert into push_subs(endpoint, p256dh, auth, role, ua, created) values(?,?,?,?,?,?) on conflict(endpoint) do update set p256dh=excluded.p256dh, auth=excluded.auth, role=excluded.role, ua=excluded.ua, fails=0',
                   (ep, k['p256dh'], k['auth'], getattr(h, 'role', None), str(h.headers.get('User-Agent', ''))[:120], time.time()))
 
-    @S.route('POST', '/api/push/unsubscribe', role='user')
+    @ctx.route('POST', '/api/push/unsubscribe', role='user')
     def unsubscribe(h, b):
-        S.OWN.run('delete from push_subs where endpoint=?', (str(b.get('endpoint', '')),))
+        ctx.OWN.run('delete from push_subs where endpoint=?', (str(b.get('endpoint', '')),))
 
-    @S.route('POST', '/api/push/kinds', pin=True, role='admin')
+    @ctx.route('POST', '/api/push/kinds', pin=True, role='admin')
     def set_kinds(h, b):
-        S.OWN.kv_set('push_kinds', {k: bool(b.get(k)) for k in DEFAULT_KINDS})
+        ctx.OWN.kv_set('push_kinds', {k: bool(b.get(k)) for k in DEFAULT_KINDS})
         return dict(ok=True, kinds=kinds())
 
     last_test = [0.0]
 
-    @S.route('POST', '/api/push/test', role='user')
+    @ctx.route('POST', '/api/push/test', role='user')
     def test(h, b):
         if time.time() - last_test[0] < 10:
             return dict(ok=False, reason='Așteaptă câteva secunde între teste.')           # fara PIN (butonul e un test banal), dar nu poate fi folosit ca sa inunde dispozitivele

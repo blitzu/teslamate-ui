@@ -27,10 +27,10 @@ def text(x, n=MAX_ALERT_TEXT):
     return str(x)[:n] if x not in (None, '') else None
 
 
-def save(S, data):
+def save(ctx, data):
     """Scrie (upsert) datele unei rulari de import. Idempotent: o a doua rulare le rescrie, nu le dubleaza."""
     car = int(data['car'])
-    own = S.OWN
+    own = ctx.OWN
     with own.tx() as t:
         t.executemany('insert or replace into tessie_idle values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [
             (car, int(x['id']), x['started_at'], x['ended_at'], num(x.get('latitude')), num(x.get('longitude')), text(x.get('location'), 200), text(x.get('saved_location'), 80), x.get('starting_battery'),
@@ -51,7 +51,7 @@ def save(S, data):
             (car, int(x['tessie_id']), x.get('charge_id'), x.get('started_at'), x.get('ended_at'), num(x.get('max_range')), num(x.get('capacity')), num(x.get('since_last_charge')), text(x.get('saved'), 80),
              1 if x.get('fast') else 0, x.get('curve_points')) for x in data.get('charges', [])])
     tags = [(x['drive_id'], x['tag']) for x in data.get('drives', []) if x.get('tag') and x.get('drive_id')]
-    if tags and getattr(S, 'TAGS', None):
+    if tags and getattr(ctx, 'TAGS', None):
         from .tags import clean_name
         with own.tx() as t:
             for drive_id, tag in tags:                                                    # eticheta cursei din Tessie devine eticheta din aplicatie (aceeasi regula de curatare ca la cele puse de mana)
@@ -64,15 +64,15 @@ def save(S, data):
     return dict(idles=len(data.get('idles', [])), health=len(data.get('health', [])), alerts=len(data.get('alerts', [])))
 
 
-def purge(S):
+def purge(ctx):
     """Sterge tot ce a adus importul in baza proprie (la "Anuleaza importul")."""
-    with S.OWN.tx() as t:
+    with ctx.OWN.tx() as t:
         for name in TABLES:
             t.execute('delete from %s' % name)
 
 
-def summary(S, car):
-    own = S.OWN
+def summary(ctx, car):
+    own = ctx.OWN
     q = lambda sql: own.one(sql, (car,)) or {}
     idl = q('select count(*) n, min(started_at) first, max(ended_at) last, sum(energy_used) kwh, sum(ended_at-started_at) secs from tessie_idle where car_id=?')
     hl = q('select count(*) n, min(ts) first, max(ts) last from tessie_health where car_id=?')
@@ -88,51 +88,51 @@ PROVIDES = ('tessie_has_data', 'tessie_purge', 'tessie_save',)
 # --- /dependente ---
 
 
-def init(S):
-    S.OWN.migrate('tessie_data', STEPS)
+def init(ctx):
+    ctx.OWN.migrate('tessie_data', STEPS)
     cache = dict(t=0.0, v=False)
 
     def has_data():
         if time.time() - cache['t'] > 60:                                               # intrarea din meniu apare doar daca exista date Tessie (o numaratoare ieftina, tinuta 60 s)
-            r = S.OWN.one('select (select count(*) from tessie_idle) + (select count(*) from tessie_health) + (select count(*) from tessie_alert) + (select count(*) from tessie_drive) n')
+            r = ctx.OWN.one('select (select count(*) from tessie_idle) + (select count(*) from tessie_health) + (select count(*) from tessie_alert) + (select count(*) from tessie_drive) n')
             cache.update(t=time.time(), v=bool(r and r['n']))
         return cache['v']
-    S.tessie_has_data = has_data
-    S.tessie_save = lambda data: (save(S, data), cache.update(t=0.0))[0]
-    S.tessie_purge = lambda: (purge(S), cache.update(t=0.0))[0]
+    ctx.tessie_has_data = has_data
+    ctx.tessie_save = lambda data: (save(ctx, data), cache.update(t=0.0))[0]
+    ctx.tessie_purge = lambda: (purge(ctx), cache.update(t=0.0))[0]
 
     def car_of(a):
         return int(a.get('car', 1))
 
-    @S.route('GET', '/api/tessie/summary')
+    @ctx.route('GET', '/api/tessie/summary')
     def api_summary(h, a):
-        return summary(S, car_of(a))
+        return summary(ctx, car_of(a))
 
-    @S.route('GET', '/api/tessie/idles')
+    @ctx.route('GET', '/api/tessie/idles')
     def api_idles(h, a):
         car = car_of(a)
         limit = max(1, min(500, int(a.get('limit', 100))))
         off = max(0, int(a.get('offset', 0)))
-        rows = S.OWN.rows('select tessie_id id, started_at, ended_at, place, saved, soc0, soc1, range_used, energy_used, charger_energy, climate_frac, sentry_frac '
+        rows = ctx.OWN.rows('select tessie_id id, started_at, ended_at, place, saved, soc0, soc1, range_used, energy_used, charger_energy, climate_frac, sentry_frac '
                           'from tessie_idle where car_id=? order by started_at desc limit ? offset ?', (car, limit, off))
-        tot = S.OWN.one('select count(*) n, sum(energy_used) kwh, sum(ended_at-started_at) secs, sum(case when sentry_frac > 0.5 then energy_used else 0 end) sentry_kwh, '
+        tot = ctx.OWN.one('select count(*) n, sum(energy_used) kwh, sum(ended_at-started_at) secs, sum(case when sentry_frac > 0.5 then energy_used else 0 end) sentry_kwh, '
                         'sum(case when climate_frac > 0.5 then energy_used else 0 end) climate_kwh from tessie_idle where car_id=?', (car,)) or {}
         return dict(rows=rows, total=tot)
 
-    @S.route('GET', '/api/tessie/health')
+    @ctx.route('GET', '/api/tessie/health')
     def api_health(h, a):
-        return dict(points=S.OWN.rows('select ts, odometer, max_range, capacity from tessie_health where car_id=? order by ts', (car_of(a),)))
+        return dict(points=ctx.OWN.rows('select ts, odometer, max_range, capacity from tessie_health where car_id=? order by ts', (car_of(a),)))
 
-    @S.route('GET', '/api/tessie/alerts')
+    @ctx.route('GET', '/api/tessie/alerts')
     def api_alerts(h, a):
         car = car_of(a)
-        kinds = S.OWN.rows('select name, count(*) n, max(ts) last, min(ts) first, max(description) description, max(impact) impact, max(cond) cond, max(fleet_count) fleet from tessie_alert '
+        kinds = ctx.OWN.rows('select name, count(*) n, max(ts) last, min(ts) first, max(description) description, max(impact) impact, max(cond) cond, max(fleet_count) fleet from tessie_alert '
                            'where car_id=? group by name order by n desc limit 200', (car,))
-        recent = S.OWN.rows('select ts, name from tessie_alert where car_id=? order by ts desc limit 40', (car,))
+        recent = ctx.OWN.rows('select ts, name from tessie_alert where car_id=? order by ts desc limit 40', (car,))
         return dict(kinds=kinds, recent=recent)
 
-    @S.route('GET', '/api/tessie/drive')
+    @ctx.route('GET', '/api/tessie/drive')
     def api_drive(h, a):
-        r = S.OWN.one('select autopilot_km, avg_speed, energy_used, rated_range_used, est_power_max, est_power_min, est_power_avg, start_saved, end_saved from tessie_drive where car_id=? and drive_id=?',
+        r = ctx.OWN.one('select autopilot_km, avg_speed, energy_used, rated_range_used, est_power_max, est_power_min, est_power_avg, start_saved, end_saved from tessie_drive where car_id=? and drive_id=?',
                       (car_of(a), int(a.get('id', 0))))
         return dict(found=bool(r), **(r or {}))

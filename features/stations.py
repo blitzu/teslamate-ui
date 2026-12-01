@@ -84,10 +84,10 @@ def parse(data, lat, lon, auto, cur_code=None, kwh=None):
 LINK_RADIUS = 150               # asocierea automata accepta doar statii la cel mult 150 m
 
 
-def convert(S, cands, kwh=None):
+def convert(ctx, cands, kwh=None):
     """Aduce preturile statiilor in moneda aplicatiei (curs BCE / open.er-api.com, cu cache); pastreaza pretul original (orig_price / orig_cur) ca sa se vada. Fara curs, ramane neschimbat."""
-    to = S.CUR_CODES.get(str(S.CURRENCY).strip().lower())
-    fx = getattr(S, 'fx_rate', None)
+    to = ctx.CUR_CODES.get(str(ctx.CURRENCY).strip().lower())
+    fx = getattr(ctx, 'fx_rate', None)
     if not to or not fx:
         return cands
     for c in cands:
@@ -110,30 +110,30 @@ def convert(S, cands, kwh=None):
     return cands
 
 
-def link_row(S, row, force=False):
+def link_row(ctx, row, force=False):
     """Asociaza o incarcare cu cea mai apropiata statie din sursa optionala (furnizor, tarife, tariful potrivit AC/DC). Nu atinge costul si nu schimba un furnizor ales de tine.
     Intoarce statia gasita sau None (fara sursa, fara coordonate, deja asociata, nicio statie in raza)."""
-    extra = getattr(S, 'STATION_SOURCE', None)
+    extra = getattr(ctx, 'STATION_SOURCE', None)
     if not extra or row.get('lat') is None or row.get('lon') is None:
         return None
-    if (S.meta_load().get(str(row['id'])) or {}).get('station') and not force:
+    if (ctx.meta_load().get(str(row['id'])) or {}).get('station') and not force:
         return None
     kwh = row.get('charge_energy_used') or row.get('charge_energy_added')
-    found = extra.find(float(row['lat']), float(row['lon']), LINK_RADIUS, dc=row.get('dc'), power=row.get('power_max'), kwh=kwh, cur_code=S.CUR_CODES.get(str(S.CURRENCY).strip().lower()))
+    found = extra.find(float(row['lat']), float(row['lon']), LINK_RADIUS, dc=row.get('dc'), power=row.get('power_max'), kwh=kwh, cur_code=ctx.CUR_CODES.get(str(ctx.CURRENCY).strip().lower()))
     if not found:
         return None
-    convert(S, found, kwh)
+    convert(ctx, found, kwh)
     s = found[0]
-    S.meta_update(row['id'], dict(station=dict(name=s['name'], provider=s.get('provider') or '', address=s.get('address') or '', tariffs=s.get('tariffs') or [],
+    ctx.meta_update(row['id'], dict(station=dict(name=s['name'], provider=s.get('provider') or '', address=s.get('address') or '', tariffs=s.get('tariffs') or [],
                                                sel=s.get('matched', -1), auto=True, src=getattr(extra, 'name', ''))))
     return s
 
 
-def autolink(S, car, force=False):
+def autolink(ctx, car, force=False):
     """Asociaza toate incarcarile fara statie. Intoarce [(id, data, statie, furnizor, distanta m)] pentru ce s-a asociat."""
     out = []
-    for r in S.charges(car, 5000, 0, budget=0):
-        s = link_row(S, r, force)
+    for r in ctx.charges(car, 5000, 0, budget=0):
+        s = link_row(ctx, r, force)
         if s:
             out.append((r['id'], str(r['start_date'])[:10], s['name'], s.get('provider'), s['dist']))
     return out
@@ -142,24 +142,24 @@ def autolink(S, car, force=False):
 BACKFILL_KEY = 'stations_backfill'
 
 
-def backfill_once(S):
+def backfill_once(ctx):
     """Prima data cand exista o sursa de statii utilizabila: asociaza incarcarile deja existente (o singura data, apoi se tine minte in baza proprie).
     True = gata (sau nimic de facut); False = sursa nu e inca gata (oprita / fara date), se reincearca mai tarziu."""
-    if S.OWN.kv_get(BACKFILL_KEY):
+    if ctx.OWN.kv_get(BACKFILL_KEY):
         return True
-    extra = getattr(S, 'STATION_SOURCE', None)
+    extra = getattr(ctx, 'STATION_SOURCE', None)
     if not extra:
         return True
     ready = getattr(extra, 'ready', None)
     if ready and not ready():
         return False
     n, failed_before = 0, getattr(extra, 'last_fail', 0)
-    for car in [r['id'] for r in S.q('select id from cars order by id')]:
-        n += len(autolink(S, car))
+    for car in [r['id'] for r in ctx.q('select id from cars order by id')]:
+        n += len(autolink(ctx, car))
     if getattr(extra, 'last_fail', 0) > failed_before:
         return False                                                          # o descarcare a esuat in timpul asocierii: nu marcam, reluam mai tarziu
-    S.OWN.kv_set(BACKFILL_KEY, dict(at=time.strftime('%Y-%m-%dT%H:%M:%S'), linked=n))
-    S.log('statii: %d incarcari existente asociate cu statia lor (o singura data)' % n, flush=True)
+    ctx.OWN.kv_set(BACKFILL_KEY, dict(at=time.strftime('%Y-%m-%dT%H:%M:%S'), linked=n))
+    ctx.log('statii: %d incarcari existente asociate cu statia lor (o singura data)' % n, flush=True)
     return True
 
 
@@ -170,27 +170,27 @@ PROVIDES = ('STATION_LINK',)
 # --- /dependente ---
 
 
-def init(S):
-    S.STATION_LINK = lambda row: link_row(S, row)
+def init(ctx):
+    ctx.STATION_LINK = lambda row: link_row(ctx, row)
 
     def backfill_loop():
         time.sleep(90)                                                        # dupa ce porneste baza de date si restul aplicatiei
         while True:
             try:
-                if backfill_once(S):
+                if backfill_once(ctx):
                     return
             except Exception as e:  # noqa
-                S.log('asociere statii (prima pornire):', str(e)[:100], flush=True)
+                ctx.log('asociere statii (prima pornire):', str(e)[:100], flush=True)
             time.sleep(6 * 3600)
 
-    if hasattr(S, 'OWN') and hasattr(S, 'q'):
+    if hasattr(ctx, 'OWN') and hasattr(ctx, 'q'):
         threading.Thread(target=backfill_loop, daemon=True).start()
 
-    @S.route('POST', '/api/stations/autolink', pin=True, role='admin')
+    @ctx.route('POST', '/api/stations/autolink', pin=True, role='admin')
     def autolink_route(h, b):
-        if not getattr(S, 'STATION_SOURCE', None):
+        if not getattr(ctx, 'STATION_SOURCE', None):
             return dict(ok=False, reason='Nu e configurată nicio sursă de stații.')
-        res = autolink(S, int(b.get('car', 1)), bool(b.get('force')))
+        res = autolink(ctx, int(b.get('car', 1)), bool(b.get('force')))
         return dict(ok=True, linked=len(res))
 
     def fetch(lat, lon):
@@ -202,7 +202,7 @@ def init(S):
         err = None
         for ep in ENDPOINTS:
             try:
-                data = json.loads(S._get_text(ep + '?' + q, FETCH_TIMEOUT))
+                data = json.loads(ctx._get_text(ep + '?' + q, FETCH_TIMEOUT))
                 CACHE[key] = (time.time(), data)
                 if len(CACHE) > 200:
                     CACHE.pop(next(iter(CACHE)))
@@ -211,34 +211,34 @@ def init(S):
                 err = e
         raise RuntimeError('Serverele OpenStreetMap (Overpass) nu răspund acum (%s). Încearcă mai târziu.' % str(err)[:60])
 
-    @S.route('GET', '/api/station', role='user')
+    @ctx.route('GET', '/api/station', role='user')
     def station(h, a):
-        hc = S.has_cars()
+        hc = ctx.has_cars()
         if hc is None:
-            raise S.DBDown()
+            raise ctx.DBDown()
         cid, car = int(a['id']), int(a.get('car', 1))
         if hc is False:                                                            # demo: nimic nu pleaca spre exterior
             return dict(ok=True, radius=RADIUS, source='demo', candidates=[dict(id='node/1', name='Demo Charge', provider='Ionity', operator='Ionity', network='', dist=35, fee='yes',
                         price_text='1.99 RON/kWh', price=1.99, price_cur='RON', cost_est=None, capacity='4', sockets=['CCS'], hours='24/7')])
-        rows = S._charges_rows(car, 1, 0, cid)
+        rows = ctx._charges_rows(car, 1, 0, cid)
         if not rows:
-            raise S.NotFound()
+            raise ctx.NotFound()
         r = rows[0]
         if r.get('lat') is None or r.get('lon') is None:
             return dict(ok=False, reason='Încărcarea nu are coordonate.')
         kwh = r.get('charge_energy_used') or r.get('charge_energy_added')
-        cur = S.CUR_CODES.get(str(S.CURRENCY).strip().lower(), None)
-        extra = getattr(S, 'STATION_SOURCE', None)                               # sursa optionala (obiect cu .name si .find(lat, lon, raza, ...)), intrebata inaintea OpenStreetMap
+        cur = ctx.CUR_CODES.get(str(ctx.CURRENCY).strip().lower(), None)
+        extra = getattr(ctx, 'STATION_SOURCE', None)                               # sursa optionala (obiect cu .name si .find(lat, lon, raza, ...)), intrebata inaintea OpenStreetMap
         if extra:
             try:
                 found = extra.find(float(r['lat']), float(r['lon']), RADIUS, dc=r.get('dc'), power=r.get('power_max'), kwh=kwh, cur_code=cur)
             except Exception as e:  # noqa
-                S.log('sursa de statii:', str(e)[:100], flush=True)
+                ctx.log('sursa de statii:', str(e)[:100], flush=True)
                 found = None
             if found:
-                return dict(ok=True, radius=RADIUS, source=getattr(extra, 'name', '?'), prices_now=True, candidates=convert(S, found, kwh))
+                return dict(ok=True, radius=RADIUS, source=getattr(extra, 'name', '?'), prices_now=True, candidates=convert(ctx, found, kwh))
         try:
             data = fetch(float(r['lat']), float(r['lon']))
         except RuntimeError as e:
             return dict(ok=False, reason=str(e))
-        return dict(ok=True, radius=RADIUS, source='OpenStreetMap', candidates=convert(S, parse(data, float(r['lat']), float(r['lon']), S.provider_auto, cur, kwh), kwh))
+        return dict(ok=True, radius=RADIUS, source='OpenStreetMap', candidates=convert(ctx, parse(data, float(r['lat']), float(r['lon']), ctx.provider_auto, cur, kwh), kwh))

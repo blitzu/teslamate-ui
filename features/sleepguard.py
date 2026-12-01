@@ -99,11 +99,11 @@ PROVIDES = ('SLEEPGUARD',)
 # --- /dependente ---
 
 
-def init(S):
+def init(ctx):
     def tzoff():
         try:
             import zoneinfo
-            z = zoneinfo.ZoneInfo(S.LOCAL_TZ)
+            z = zoneinfo.ZoneInfo(ctx.LOCAL_TZ)
             return lambda t: int(dt.datetime.fromtimestamp(t, z).utcoffset().total_seconds())
         except Exception:  # noqa
             return lambda t: 0
@@ -114,28 +114,28 @@ def init(S):
         sd = dt.datetime.utcfromtimestamp(since).isoformat()
         P = lambda x: x.replace(tzinfo=dt.timezone.utc).timestamp() if x else now
         ts = lambda s: P(dt.datetime.fromisoformat(s)) if s else now
-        st = S.q("select state::text s, start_date, end_date from states where car_id=%s and coalesce(end_date, now() at time zone 'utc') > %s order by start_date", (car, sd))
+        st = ctx.q("select state::text s, start_date, end_date from states where car_id=%s and coalesce(end_date, now() at time zone 'utc') > %s order by start_date", (car, sd))
         online = [[max(ts(r['start_date']), since), ts(r['end_date'])] for r in st if r['s'] == 'online']
-        busy = [[ts(r['a']), ts(r['b'])] for r in S.q(
+        busy = [[ts(r['a']), ts(r['b'])] for r in ctx.q(
             "select start_date a, end_date b from drives where car_id=%s and coalesce(end_date, now() at time zone 'utc') > %s "
             "union all select start_date, end_date from charging_processes where car_id=%s and coalesce(end_date, now() at time zone 'utc') > %s", (car, sd, car, sd))]
-        upd = [[ts(r['start_date']), ts(r['end_date'])] for r in S.q("select start_date, end_date from updates where car_id=%s and coalesce(end_date, now() at time zone 'utc') > %s", (car, sd))]
+        upd = [[ts(r['start_date']), ts(r['end_date'])] for r in ctx.q("select start_date, end_date from updates where car_id=%s and coalesce(end_date, now() at time zone 'utc') > %s", (car, sd))]
         def ev(key):
-            rows = [(r['ts'], r['new']) for r in S.OWN.rows('select ts, new from events where key=? and car=? and ts >= ? order by ts', (key, car, since - 86400))]
-            prev = S.OWN.one('select ts, new from events where key=? and car=? and ts < ? order by ts desc limit 1', (key, car, since - 86400))
+            rows = [(r['ts'], r['new']) for r in ctx.OWN.rows('select ts, new from events where key=? and car=? and ts >= ? order by ts', (key, car, since - 86400))]
+            prev = ctx.OWN.one('select ts, new from events where key=? and car=? and ts < ? order by ts desc limit 1', (key, car, since - 86400))
             return ([(prev['ts'], prev['new'])] if prev else []) + rows           # starea din care incepe fereastra (ex. Sentry pornit de 5 zile)
         sentry = intervals_from_events(ev('sentry_mode'), 'True', now)
         user = intervals_from_events(ev('is_user_present'), 'True', now)
-        cmds = [(r['ts'], r['actor']) for r in S.OWN.rows('select ts, actor from cmd_log where car=? and ts >= ?', (car, since - 600))]
+        cmds = [(r['ts'], r['actor']) for r in ctx.OWN.rows('select ts, actor from cmd_log where car=? and ts >= ?', (car, since - 600))]
         return analyze(online, busy, sentry, user, upd, cmds, tzoff())
 
-    S.SLEEPGUARD = report
+    ctx.SLEEPGUARD = report
 
-    @S.route('GET', '/api/sleepguard')
+    @ctx.route('GET', '/api/sleepguard')
     def api(h, a):
-        hc = S.has_cars()
+        hc = ctx.has_cars()
         if hc is None:
-            raise S.DBDown()
+            raise ctx.DBDown()
         days = max(1, min(int(a.get('days', 7)), 60))
         if hc is False:                                              # demo: date fictive
             today = dt.date.today()
@@ -153,18 +153,18 @@ def init(S):
         while True:
             now = dt.datetime.now()
             today = now.strftime('%Y-%m-%d')
-            if now.hour >= 8 and today != last and S.has_cars():
+            if now.hour >= 8 and today != last and ctx.has_cars():
                 last = today
                 try:
-                    acfg = S.ALERTS.cfg()
+                    acfg = ctx.ALERTS.cfg()
                     cfg = acfg['awake_unexplained']
                     y = (now - dt.timedelta(days=1)).strftime('%Y-%m-%d')
                     day = report(1, 3).get(y)
-                    if acfg['enabled'] and cfg['on'] and day and day['unexplained'] >= cfg['minutes'] and S.ALERTS.cool('awake_unexplained:1', time.time()):
+                    if acfg['enabled'] and cfg['on'] and day and day['unexplained'] >= cfg['minutes'] and ctx.ALERTS.cool('awake_unexplained:1', time.time()):
                         top = ', '.join('%s %d min' % (k, v) for k, v in sorted(day['reasons'].items(), key=lambda kv: -kv[1])[:3])
-                        S.ALERTS.fire('awake_unexplained', '😴 Mașina a stat trează fără motiv', 'Ieri: %d min fără să conducă/încarce, din care %d min nelămurite (%s).' % (day['total'], day['unexplained'], top))
+                        ctx.ALERTS.fire('awake_unexplained', '😴 Mașina a stat trează fără motiv', 'Ieri: %d min fără să conducă/încarce, din care %d min nelămurite (%s).' % (day['total'], day['unexplained'], top))
                 except Exception as e:  # noqa
-                    S.log('paznic somn: %s' % e)
+                    ctx.log('paznic somn: %s' % e)
             time.sleep(900)
 
-    S.BG_TASKS.append(daily_check)
+    ctx.BG_TASKS.append(daily_check)

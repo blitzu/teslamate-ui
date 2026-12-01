@@ -77,7 +77,7 @@ PROVIDES = ()
 # --- /dependente ---
 
 
-def init(S):
+def init(ctx):
     def price_now(car):
         """Pretul estimat al kWh din ultima cursa terminata (aceeasi regula ca la costul curselor); tinut 10 minute ca sa nu recalculam la fiecare sondaj."""
         hit = _price.get(car)
@@ -85,25 +85,25 @@ def init(S):
             return hit[1]
         p = None
         try:
-            if S.DRIVECOST:
-                rows = S.drives(car, 1, 0)
-                S.DRIVECOST.annotate(car, rows)
+            if ctx.DRIVECOST:
+                rows = ctx.drives(car, 1, 0)
+                ctx.DRIVECOST.annotate(car, rows)
                 p = (rows[0].get('price_kwh') if rows else None)
         except Exception as e:  # noqa
-            S.log('livedrive pret:', e, flush=True)
+            ctx.log('livedrive pret:', e, flush=True)
         _price[car] = (time.time(), p)
         return p
 
-    @S.route('GET', '/api/livedrive')
+    @ctx.route('GET', '/api/livedrive')
     def api_live(h, a):
-        hc = S.has_cars()
+        hc = ctx.has_cars()
         if hc is None:
-            raise S.DBDown()
+            raise ctx.DBDown()
         car = int(a.get('car', 1))
-        lv = dict(S.LIVE.get(car, {}))
+        lv = dict(ctx.LIVE.get(car, {}))
         if hc is False or not driving(lv):
             return dict(active=False, route=None, points=[])
-        drv = (S.q('select id, start_date, start_km, start_ideal_range_km from drives where car_id=%s and end_date is null order by start_date desc limit 1', (car,)) or [None])[0]
-        pts = S.drive_points(drv['id']) if drv else []
-        eff = ((S.q('select efficiency from cars where id=%s', (car,)) or [{}])[0].get('efficiency')) or 0.15
+        drv = (ctx.q('select id, start_date, start_km, start_ideal_range_km from drives where car_id=%s and end_date is null order by start_date desc limit 1', (car,)) or [None])[0]
+        pts = ctx.drive_points(drv['id']) if drv else []
+        eff = ((ctx.q('select efficiency from cars where id=%s', (car,)) or [{}])[0].get('efficiency')) or 0.15
         return build(lv, drv, pts, time.time(), eff, price_now(car))

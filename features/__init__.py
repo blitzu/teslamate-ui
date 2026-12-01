@@ -2,7 +2,7 @@
 (`S.route(...)`), sarcinile de fundal (`S.BG_TASKS`), hook-urile MQTT (`S.MQTT_HOOKS`), receptorii de notificari (`S.NOTIFY_SINKS`) si tabelele (`S.OWN.migrate`)."""
 import importlib
 
-MODULES = ['legacy_api', 'updates', 'history', 'pricing', 'notifications', 'profiler', 'tessie_import', 'events', 'backup', 'alerts', 'sleepguard', 'service', 'trips', 'software', 'telegram', 'reports', 'pzu', 'push', 'share', 'handoff', 'zones', 'tags', 'places', 'chstats', 'drivecost', 'stations', 'ampwhere', 'inet', 'tessie_data', 'livedrive', 'teslacredit', 'credits', 'similar', 'idleuse', 'energysrc', 'usage', 'costs']          # modulele noi se adauga aici, in ordinea initializarii
+MODULES = ['config_api', 'legacy_api', 'updates', 'history', 'pricing', 'notifications', 'profiler', 'tessie_import', 'events', 'backup', 'alerts', 'sleepguard', 'service', 'trips', 'software', 'telegram', 'reports', 'pzu', 'push', 'share', 'handoff', 'zones', 'tags', 'places', 'chstats', 'drivecost', 'stations', 'ampwhere', 'inet', 'tessie_data', 'livedrive', 'teslacredit', 'credits', 'similar', 'idleuse', 'energysrc', 'usage', 'costs']          # modulele noi se adauga aici, in ordinea initializarii
 
 
 def load(S):

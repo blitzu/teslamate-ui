@@ -31,24 +31,24 @@ PROVIDES = ()
 # --- /dependente ---
 
 
-def init(S):
-    S.OWN.migrate('handoff', ['create table handoffs (id integer primary key, car integer, started real, ends real, ended real, modes text, limit_mph integer, label text, report text)'])
+def init(ctx):
+    ctx.OWN.migrate('handoff', ['create table handoffs (id integer primary key, car integer, started real, ends real, ended real, modes text, limit_mph integer, label text, report text)'])
 
     def active(car=None):
-        a = S.OWN.one('select * from handoffs where ended is null' + (' and car=?' if car else ' order by id desc'), (car,) if car else ())
+        a = ctx.OWN.one('select * from handoffs where ended is null' + (' and car=?' if car else ' order by id desc'), (car,) if car else ())
         return a
 
     def report(car, a, b):
         try:
-            rows = S.q(S.DRIVE_SQL + ' and d.start_date >= %s and d.start_date < %s order by d.start_date', (car, utc_iso(a), utc_iso(b)))
+            rows = ctx.q(ctx.DRIVE_SQL + ' and d.start_date >= %s and d.start_date < %s order by d.start_date', (car, utc_iso(a), utc_iso(b)))
         except Exception as e:  # noqa
-            S.log('predare raport: %s' % e)
+            ctx.log('predare raport: %s' % e)
             return None
         return summarize(rows)
 
     def step(name, car, arg=None):
         try:
-            r = S.run_command(car, name, arg) or {}
+            r = ctx.run_command(car, name, arg) or {}
             return dict(step=name, ok=bool(r.get('ok')), reason=str(r.get('reason') or '')[:160])
         except Exception as e:  # noqa
             return dict(step=name, ok=False, reason=str(e)[:160])
@@ -60,29 +60,29 @@ def init(S):
     def watcher():
         while True:
             try:
-                for a in S.OWN.rows('select * from handoffs where ended is null and ends < ?', (time.time(),)):
-                    if not S.OWN.kv_get('handoff_warned_%d' % a['id']):
-                        S.OWN.kv_set('handoff_warned_%d' % a['id'], True)
-                        S.notify('handoff', '⏱ Predarea mașinii a expirat', 'Timpul de %d min s-a încheiat. Deschide aplicația → Predare mașină → Încheie (cu PIN-ul mașinii) ca să dezactivezi %s.' % ((a['ends'] - a['started']) // 60, a['modes'].replace(',', ' + ')))
+                for a in ctx.OWN.rows('select * from handoffs where ended is null and ends < ?', (time.time(),)):
+                    if not ctx.OWN.kv_get('handoff_warned_%d' % a['id']):
+                        ctx.OWN.kv_set('handoff_warned_%d' % a['id'], True)
+                        ctx.notify('handoff', '⏱ Predarea mașinii a expirat', 'Timpul de %d min s-a încheiat. Deschide aplicația → Predare mașină → Încheie (cu PIN-ul mașinii) ca să dezactivezi %s.' % ((a['ends'] - a['started']) // 60, a['modes'].replace(',', ' + ')))
             except Exception as e:  # noqa
-                S.log('predare watcher: %s' % e)
+                ctx.log('predare watcher: %s' % e)
             time.sleep(30)
 
-    S.BG_TASKS.append(watcher)
-    S.KIND_ROUTE['handoff'] = '#/handoff'
+    ctx.BG_TASKS.append(watcher)
+    ctx.KIND_ROUTE['handoff'] = '#/handoff'
 
-    @S.route('GET', '/api/handoff', role='admin')
+    @ctx.route('GET', '/api/handoff', role='admin')
     def status(h, a):
         car = int(a['car']) if str(a.get('car', '')).isdigit() else None
         cur = active(car)
         if cur:
             cur = dict(cur, so_far=report(cur['car'], cur['started'], time.time()))
-        past = S.OWN.rows('select id, car, started, ended, modes, limit_mph, label, report from handoffs where ended is not null' + (' and car=?' if car else '') + ' order by id desc limit 15', (car,) if car else ())
+        past = ctx.OWN.rows('select id, car, started, ended, modes, limit_mph, label, report from handoffs where ended is not null' + (' and car=?' if car else '') + ' order by id desc limit 15', (car,) if car else ())
         for p in past:
             p['report'] = json.loads(p['report']) if p['report'] else None
         return dict(active=cur, past=past, now=time.time())
 
-    @S.route('POST', '/api/handoff/start', pin=True, role='admin')
+    @ctx.route('POST', '/api/handoff/start', pin=True, role='admin')
     def start(h, b):
         car = int(b.get('car', 1))
         if active(car):
@@ -124,10 +124,10 @@ def init(S):
         if not modes:
             return dict(ok=False, reason='Nicio funcție nu s-a pornit: ' + '; '.join('%s: %s' % (x['step'], x['reason'] or 'eșuat') for x in res), steps=res)
         now = time.time()
-        S.OWN.run('insert into handoffs(car, started, ends, modes, limit_mph, label) values(?,?,?,?,?,?)', (car, now, now + minutes * 60, ','.join(modes), mph or None, re.sub(r'[<>\r\n]', '', str(b.get('label', '')))[:40]))
+        ctx.OWN.run('insert into handoffs(car, started, ends, modes, limit_mph, label) values(?,?,?,?,?,?)', (car, now, now + minutes * 60, ','.join(modes), mph or None, re.sub(r'[<>\r\n]', '', str(b.get('label', '')))[:40]))
         return dict(ok=True, steps=res, started=now, ends=now + minutes * 60, partial=len(modes) < sum(1 for x in (guest, valet, mph) if x))
 
-    @S.route('POST', '/api/handoff/end', pin=True, role='admin')
+    @ctx.route('POST', '/api/handoff/end', pin=True, role='admin')
     def end(h, b):
         car = int(b.get('car', 1))
         cur = active(car)
@@ -147,8 +147,8 @@ def init(S):
             return dict(ok=False, can_force=True, steps=res, reason='Nu s-a putut dezactiva: ' + '; '.join('%s (%s)' % (x['step'], x.get('reason') or 'eșuat') for x in failed) + '. Reîncearcă (cu PIN-ul corect, după ce mașina se trezește) sau încheie forțat.')
         now = time.time()
         rep = report(car, cur['started'], now)
-        S.OWN.run('update handoffs set ended=?, report=? where id=?', (now, json.dumps(rep), cur['id']))
-        S.OWN.kv_set('handoff_warned_%d' % cur['id'], None)
+        ctx.OWN.run('update handoffs set ended=?, report=? where id=?', (now, json.dumps(rep), cur['id']))
+        ctx.OWN.kv_set('handoff_warned_%d' % cur['id'], None)
         leftover = [x for x in res if not x['ok']]
         lines = ['Predare încheiată după %d min.' % ((now - cur['started']) // 60)]
         if rep and rep['drives']:
@@ -157,5 +157,5 @@ def init(S):
             lines.append('Nicio cursă în acest timp.')
         if leftover:
             lines.append('⚠ De dezactivat manual: ' + ', '.join(x['step'] for x in leftover))
-        S.notify('handoff', '🔑 Predare mașină încheiată', ' '.join(lines))
+        ctx.notify('handoff', '🔑 Predare mașină încheiată', ' '.join(lines))
         return dict(ok=True, steps=res, report=rep, manual=bool(leftover))

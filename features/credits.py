@@ -224,15 +224,15 @@ PROVIDES = ('CREDITS',)
 # --- /dependente ---
 
 
-def init(S):
-    S.OWN.migrate('credits', ['create table credit_packs (id integer primary key, provider text not null, kind text not null, paid real not null, amount real not null, since text, note text, ts real)',
+def init(ctx):
+    ctx.OWN.migrate('credits', ['create table credit_packs (id integer primary key, provider text not null, kind text not null, paid real not null, amount real not null, since text, note text, ts real)',
                               'alter table credit_packs add column fee real not null default 0', 'alter table credit_packs add column fee_in_credit integer not null default 1',
                               'alter table credit_packs add column km_kwh real', 'alter table credit_packs add column expires text', 'alter table credit_packs add column source text'])
     cache = {'t': 0, 'rows': []}
 
     def rows():
         if time.time() - cache['t'] > 30:
-            cache['rows'], cache['t'] = S.OWN.rows('select id, provider, kind, paid, amount, since, note, fee, fee_in_credit, km_kwh, expires, source from credit_packs'), time.time()
+            cache['rows'], cache['t'] = ctx.OWN.rows('select id, provider, kind, paid, amount, since, note, fee, fee_in_credit, km_kwh, expires, source from credit_packs'), time.time()
         return cache['rows']
 
     tl = threading.local()
@@ -249,13 +249,13 @@ def init(S):
         items = []
         tl.busy = True                                                      # in timpul calculului baza (cost_eff) e cea dinainte de credit
         try:
-            meta = S.meta_load()
+            meta = ctx.meta_load()
             for r in Credits.source():
                 ok, base = basis(r, meta.get(str(r['id'])) or {})
                 if ok and base is not None:
                     items.append(dict(id=r['id'], provider=r.get('provider'), start=r.get('start_date') or '', base=base))
         except Exception as e:  # noqa
-            S.log('credit vouchere:', str(e)[:100], flush=True)
+            ctx.log('credit vouchere:', str(e)[:100], flush=True)
         finally:
             tl.busy = False
         led['t'], led['v'] = time.time(), allocate(packs, items)
@@ -266,19 +266,19 @@ def init(S):
         def source():
             """Toate incarcarile (toate masinile), decorate fara credit; inlocuibila in teste."""
             out = []
-            for c in S.q('select id from cars order by id'):
-                out += S.charges(c['id'], 5000, 0, budget=0)
+            for c in ctx.q('select id from cars order by id'):
+                out += ctx.charges(c['id'], 5000, 0, budget=0)
             return out
 
         def adjust(self, r, e):
             if getattr(tl, 'busy', False):
                 return None
-            tesla = S.TESLA.match_row(r) if getattr(S, 'TESLA', None) else None
+            tesla = ctx.TESLA.match_row(r) if getattr(ctx, 'TESLA', None) else None
             return adjust_row(rows(), r, e, ledger()[0].get(r['id'], 0.0), tesla)
 
         def tesla_cost(self, r):
             """Costul real platit la Tesla pentru o incarcare Supercharger neacoperita de credit (din istoricul Tesla), sau None."""
-            return S.TESLA.cost(r) if getattr(S, 'TESLA', None) else None
+            return ctx.TESLA.cost(r) if getattr(ctx, 'TESLA', None) else None
 
         def ledger(self):
             return ledger()
@@ -286,29 +286,29 @@ def init(S):
         def info(self, r):
             return info_row(rows(), r)
 
-    S.CREDITS = Credits()
+    ctx.CREDITS = Credits()
 
     def recompute():
         """Un pachet nou / modificat / sters (mai ales cu data primirii in trecut) schimba costul incarcarilor de la acea data incolo: golim tot ce tine costuri derivate
         (pachetele si vouchere din memorie, costul curselor FIFO, lista de furnizori), ca urmatoarea cerere sa le refaca de la zero pe toate."""
         cache['t'] = led['t'] = 0
-        if hasattr(S, 'invalidate_cost_caches'):
-            S.invalidate_cost_caches()
+        if hasattr(ctx, 'invalidate_cost_caches'):
+            ctx.invalidate_cost_caches()
 
     def usage(car, demo):
         """Cat s-a folosit din fiecare pachet (din incarcarile care i se potrivesc) si cat a ramas din credit."""
-        return tally(S.decorate([dict(c) for c in S.DEMO['charges']]) if demo else S.charges(car, 5000, 0, budget=0))
+        return tally(ctx.decorate([dict(c) for c in ctx.DEMO['charges']]) if demo else ctx.charges(car, 5000, 0, budget=0))
 
-    @S.route('GET', '/api/credits')
+    @ctx.route('GET', '/api/credits')
     def listing(h, a):
-        hc = S.has_cars()
+        hc = ctx.has_cars()
         if hc is None:
-            raise S.DBDown()
+            raise ctx.DBDown()
         car = int(a.get('car', 1))
-        packs = S.OWN.rows('select id, provider, kind, paid, amount, since, note, fee, fee_in_credit, km_kwh, expires, source from credit_packs order by since, id')               # cronologic dupa data primirii (fara data = primele)
+        packs = ctx.OWN.rows('select id, provider, kind, paid, amount, since, note, fee, fee_in_credit, km_kwh, expires, source from credit_packs order by since, id')               # cronologic dupa data primirii (fara data = primele)
         use = usage(car, hc is False) if packs else {}
-        per_v = S.CREDITS.ledger()[1] if any(p['kind'] == 'voucher' for p in packs) else {}
-        tesla = getattr(S, 'TESLA', None)
+        per_v = ctx.CREDITS.ledger()[1] if any(p['kind'] == 'voucher' for p in packs) else {}
+        tesla = getattr(ctx, 'TESLA', None)
         for p in packs:
             if p['kind'] == 'voucher':
                 u = per_v.get(p['id']) or dict(n=0, used=0)
@@ -320,9 +320,9 @@ def init(S):
             tu = tesla.usage(p) if tesla and p.get('source') == 'tesla' else None
             if tu:                                                           # dupa Tesla: kilometri folositi exact, din istoricul Supercharger
                 p['usage'] = dict(p['usage'], n=tu['n'], kwh=tu['kwh'], used=tu['used'], tesla=True, real=round(tu['used'] * p['rate'], 2))
-        return dict(packs=packs, providers=S.provider_list(car, hc is False), tesla=tesla.status() if tesla else None)
+        return dict(packs=packs, providers=ctx.provider_list(car, hc is False), tesla=tesla.status() if tesla else None)
 
-    @S.route('POST', '/api/credits/save', pin=True, role='user')
+    @ctx.route('POST', '/api/credits/save', pin=True, role='user')
     def save(h, b):
         p = parse(b)
         left = str(b.get('left_now') if b.get('left_now') is not None else '').strip().replace(',', '.')
@@ -332,22 +332,22 @@ def init(S):
             float(left)                                                      # valideaza inainte sa scriem ceva
         if b.get('id'):
             pid = int(b['id'])
-            S.OWN.run('update credit_packs set provider=?, kind=?, paid=?, amount=?, since=?, note=?, fee=?, fee_in_credit=?, km_kwh=?, expires=?, source=?, ts=? where id=?',
+            ctx.OWN.run('update credit_packs set provider=?, kind=?, paid=?, amount=?, since=?, note=?, fee=?, fee_in_credit=?, km_kwh=?, expires=?, source=?, ts=? where id=?',
                       (p['provider'], p['kind'], p['paid'], p['amount'], p['since'], p['note'], p['fee'], p['fee_in_credit'], p['km_kwh'], p['expires'], p['source'], time.time(), pid))
         else:
-            if S.OWN.one('select count(*) n from credit_packs')['n'] >= MAX_PACKS:
+            if ctx.OWN.one('select count(*) n from credit_packs')['n'] >= MAX_PACKS:
                 raise ValueError('Maxim %d pachete.' % MAX_PACKS)
-            S.OWN.run('insert into credit_packs(provider, kind, paid, amount, since, note, fee, fee_in_credit, km_kwh, expires, source, ts) values(?,?,?,?,?,?,?,?,?,?,?,?)',
+            ctx.OWN.run('insert into credit_packs(provider, kind, paid, amount, since, note, fee, fee_in_credit, km_kwh, expires, source, ts) values(?,?,?,?,?,?,?,?,?,?,?,?)',
                       (p['provider'], p['kind'], p['paid'], p['amount'], p['since'], p['note'], p['fee'], p['fee_in_credit'], p['km_kwh'], p['expires'], p['source'], time.time()))
-            pid = S.OWN.one('select max(id) m from credit_packs')['m']
+            pid = ctx.OWN.one('select max(id) m from credit_packs')['m']
         recompute()
         if left:                                                             # "mai am X km" din aplicatia furnizorului => km de credit pe kWh
             kwh = (tally(Credits.source()).get(pid) or {}).get('kwh_exact', 0.0)
             k = calibrate(kwh, p['amount'], left)
-            S.OWN.run('update credit_packs set km_kwh=?, ts=? where id=?', (k, time.time(), pid))
+            ctx.OWN.run('update credit_packs set km_kwh=?, ts=? where id=?', (k, time.time(), pid))
             recompute()
 
-    @S.route('POST', '/api/credits/delete', pin=True, role='user')
+    @ctx.route('POST', '/api/credits/delete', pin=True, role='user')
     def delete(h, b):
-        S.OWN.run('delete from credit_packs where id=?', (int(b.get('id', 0)),))
+        ctx.OWN.run('delete from credit_packs where id=?', (int(b.get('id', 0)),))
         recompute()

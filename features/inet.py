@@ -35,8 +35,8 @@ PROVIDES = ('INET', 'INET_TLS',)
 # --- /dependente ---
 
 
-def init(S):
-    base = os.path.join(S.DATA_DIR, 'tls')
+def init(ctx):
+    base = os.path.join(ctx.DATA_DIR, 'tls')
 
     def P(name):
         return os.path.join(base, name)
@@ -59,15 +59,15 @@ def init(S):
 
         # ---- configuratie (din Setari; env ca rezerva)
         def mode(self):
-            return 'own' if str(S.cget('inet_mode', 'INET_MODE', 'duckdns')).strip().lower() == 'own' else 'duckdns'
+            return 'own' if str(ctx.cget('inet_mode', 'INET_MODE', 'duckdns')).strip().lower() == 'own' else 'duckdns'
 
         def own_domain(self):
-            raw = re.sub(r'^https?://', '', str(S.cget('inet_domain', 'INET_DOMAIN', '')).strip().lower()).split('/')[0].split(':')[0].strip('.')
+            raw = re.sub(r'^https?://', '', str(ctx.cget('inet_domain', 'INET_DOMAIN', '')).strip().lower()).split('/')[0].split(':')[0].strip('.')
             ok = len(raw) <= 253 and re.fullmatch(r'([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}', raw) and not re.fullmatch(r'[0-9.]+', raw)
             return raw if ok else ''
 
         def sub(self):
-            raw = re.sub(r'^https?://', '', str(S.cget('duck_domain', 'DUCK_DOMAIN', '')).strip().lower()).strip('/')
+            raw = re.sub(r'^https?://', '', str(ctx.cget('duck_domain', 'DUCK_DOMAIN', '')).strip().lower()).strip('/')
             raw = raw[:-len('.duckdns.org')] if raw.endswith('.duckdns.org') else raw
             return raw if re.fullmatch(r'[a-z0-9][a-z0-9-]{0,62}', raw) else ''
 
@@ -78,17 +78,17 @@ def init(S):
             return s + '.duckdns.org' if s else ''
 
         def token(self):
-            return str(S.cget('duck_token', 'DUCK_TOKEN', '')).strip()
+            return str(ctx.cget('duck_token', 'DUCK_TOKEN', '')).strip()
 
         def staging(self):
-            return truthy(S.cget('inet_staging', 'INET_STAGING', '0'))
+            return truthy(ctx.cget('inet_staging', 'INET_STAGING', '0'))
 
         def on(self):
-            return truthy(S.cget('inet_on', 'INET_ON', '0'))
+            return truthy(ctx.cget('inet_on', 'INET_ON', '0'))
 
         def blockers(self):
             out = []
-            if not S.AUTH.get('pw'):
+            if not ctx.AUTH.get('pw'):
                 out.append('Setează întâi parola aplicației (Securitate → Acces din internet și roluri): fără ea aplicația nu se expune pe internet.')
             if self.mode() == 'own':
                 if not self.own_domain():
@@ -112,7 +112,7 @@ def init(S):
             q = dict(domains=self.sub(), token=self.token(), verbose='true')
             q.update(extra)
             try:
-                txt = S._get_text('https://www.duckdns.org/update?' + urllib.parse.urlencode(q), 20).strip()
+                txt = ctx._get_text('https://www.duckdns.org/update?' + urllib.parse.urlencode(q), 20).strip()
             except Exception as e:  # noqa
                 raise RuntimeError('DuckDNS nu răspunde (%s)' % type(e).__name__)
             lines = [x.strip() for x in txt.splitlines()]
@@ -145,40 +145,40 @@ def init(S):
             return bool(c and c['days_left'] >= 0 and self.fqdn() and self.fqdn() in c['names'])
 
         def load_ctx(self):
-            ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-            ctx.minimum_version = ssl.TLSVersion.TLSv1_2
-            ctx.load_cert_chain(P('fullchain.pem'), P('cert.key'))
-            self.holder.ctx = ctx
+            tlsctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            tlsctx.minimum_version = ssl.TLSVersion.TLSv1_2
+            tlsctx.load_cert_chain(P('fullchain.pem'), P('cert.key'))
+            self.holder.ctx = tlsctx
 
         def _challenge_ctx(self, domain, digest):
             """Context TLS cu certificatul de validare TLS-ALPN-01 (ALPN acme-tls/1)."""
             import shutil
             import tempfile
             cert, key = acme.alpn_cert(domain, digest)
-            ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-            ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+            tlsctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            tlsctx.minimum_version = ssl.TLSVersion.TLSv1_2
             d = tempfile.mkdtemp(dir=base)
             try:
                 with open(os.path.join(d, 'c.pem'), 'wb') as f:
                     f.write(cert)
                 with open(os.path.join(d, 'k.pem'), 'wb') as f:
                     f.write(key)
-                ctx.load_cert_chain(os.path.join(d, 'c.pem'), os.path.join(d, 'k.pem'))
+                tlsctx.load_cert_chain(os.path.join(d, 'c.pem'), os.path.join(d, 'k.pem'))
             finally:
                 shutil.rmtree(d, ignore_errors=True)
-            ctx.set_alpn_protocols(['acme-tls/1'])
-            return ctx
+            tlsctx.set_alpn_protocols(['acme-tls/1'])
+            return tlsctx
 
         def _challenge_on(self, domain, digest):
             """Pregateste raspunsul: portul public trece in HTTPS cu certificatul de validare (doar el, pana se termina validarea)."""
-            ctx = self._challenge_ctx(domain, digest)
+            tlsctx = self._challenge_ctx(domain, digest)
             with self.lock:
-                self.holder.saved, self.holder.ctx, self.holder.challenge_only = self.holder.ctx, ctx, True
-                S.INET_TLS = self.holder
-                if getattr(S, 'PUBLIC', {}).get('mode') != 'tls':
-                    S.public_restart()
+                self.holder.saved, self.holder.ctx, self.holder.challenge_only = self.holder.ctx, tlsctx, True
+                ctx.INET_TLS = self.holder
+                if getattr(ctx, 'PUBLIC', {}).get('mode') != 'tls':
+                    ctx.public_restart()
             end = time.time() + 15
-            while time.time() < end and getattr(S, 'PUBLIC', {}).get('mode') != 'tls':
+            while time.time() < end and getattr(ctx, 'PUBLIC', {}).get('mode') != 'tls':
                 time.sleep(0.2)
             time.sleep(1.0)                                                       # listenerul HTTPS tocmai a pornit
 
@@ -221,10 +221,10 @@ def init(S):
                 if os.path.isfile(kf):
                     with open(kf, 'rb') as f:
                         key = acme.load_key(f.read())
-                client = acme.Client(acme.STAGING if stag else acme.PROD, key, http=acme.default_http(ua='teslamate-ui/%s' % S.APP_VERSION), log=self.say)
+                client = acme.Client(acme.STAGING if stag else acme.PROD, key, http=acme.default_http(ua='teslamate-ui/%s' % ctx.APP_VERSION), log=self.say)
                 if key is None:
                     self._write(os.path.basename(kf), acme.key_pem(client.key).decode())
-                email = str(S.cget('inet_email', 'INET_EMAIL', '')).strip()
+                email = str(ctx.cget('inet_email', 'INET_EMAIL', '')).strip()
                 last = None
                 waits = OWN_WAITS if own else WAITS
                 for i, wait in enumerate(waits):
@@ -271,12 +271,12 @@ def init(S):
                             self.load_ctx()
                         except (OSError, ssl.SSLError) as e:
                             self.error = 'certificat ilizibil: %s' % str(e)[:100]
-                    S.INET_TLS = self.holder if self.holder.ctx is not None else None
+                    ctx.INET_TLS = self.holder if self.holder.ctx is not None else None
                 else:
-                    S.INET_TLS = None
-                tls = S.INET_TLS is not None
-                if tls != (getattr(S, 'PUBLIC', {}).get('mode') == 'tls'):
-                    S.public_restart()
+                    ctx.INET_TLS = None
+                tls = ctx.INET_TLS is not None
+                if tls != (getattr(ctx, 'PUBLIC', {}).get('mode') == 'tls'):
+                    ctx.public_restart()
                     self.say('Portul public trece pe %s' % ('HTTPS' if tls else 'HTTP'))
             if want:
                 if self.mode() == 'duckdns':
@@ -304,7 +304,7 @@ def init(S):
 
         def _pub_bg(self):
             try:
-                v = S._get_text('https://api.ipify.org', 10).strip()
+                v = ctx._get_text('https://api.ipify.org', 10).strip()
                 if re.fullmatch(r'[0-9.]{7,15}', v):
                     self.pub = v
             except Exception:  # noqa
@@ -323,9 +323,9 @@ def init(S):
                 self.resolved_at = time.time()
                 threading.Thread(target=self._resolve_bg, daemon=True).start()
             c = self.cert()
-            return dict(mode=self.mode(), public_ip=self.public_ip() if self.mode() == 'own' else '', on=self.on(), enabled=self.enabled(), blockers=self.blockers(), domain=fq, staging=self.staging(), password_set=bool(S.AUTH.get('pw')), token_set=bool(self.token()),
+            return dict(mode=self.mode(), public_ip=self.public_ip() if self.mode() == 'own' else '', on=self.on(), enabled=self.enabled(), blockers=self.blockers(), domain=fq, staging=self.staging(), password_set=bool(ctx.AUTH.get('pw')), token_set=bool(self.token()),
                         ip=self.ip, ip_at=int(self.ip_at), dns_msg=self.dns_msg, resolved=self.resolved, cert=c, cert_ok=self.cert_ok(), issuing=self.issuing, error=self.error,
-                        log=list(self.lines), listening=getattr(S, 'PUBLIC', {}).get('mode') == 'tls' and not self.holder.challenge_only, port=int(os.environ.get('PUBLIC_PORT', '4101')))
+                        log=list(self.lines), listening=getattr(ctx, 'PUBLIC', {}).get('mode') == 'tls' and not self.holder.challenge_only, port=int(os.environ.get('PUBLIC_PORT', '4101')))
 
         # ---- fundal
         def dns_loop(self):
@@ -351,30 +351,30 @@ def init(S):
                 try:
                     self.renew_check()
                 except Exception as e:  # noqa
-                    S.log('inet reinnoire:', str(e)[:100], flush=True)
+                    ctx.log('inet reinnoire:', str(e)[:100], flush=True)
                 time.sleep(6 * 3600)
 
     inet = Inet()
-    S.INET = inet
+    ctx.INET = inet
     if inet.enabled() and inet.cert_ok():                  # prima pornire dupa repornire: portul public porneste direct in HTTPS
         try:
             inet.load_ctx()
-            S.INET_TLS = inet.holder
+            ctx.INET_TLS = inet.holder
         except (OSError, ssl.SSLError) as e:
-            S.log('inet: certificatul nu se poate incarca: %s' % str(e)[:100], flush=True)
+            ctx.log('inet: certificatul nu se poate incarca: %s' % str(e)[:100], flush=True)
 
-    @S.route('GET', '/api/inet/status', role='admin')
+    @ctx.route('GET', '/api/inet/status', role='admin')
     def status(h, a):
         return inet.status()
 
-    @S.route('POST', '/api/inet/issue', pin=True, role='admin')
+    @ctx.route('POST', '/api/inet/issue', pin=True, role='admin')
     def issue(h, b):
         try:
             return dict(ok=True, started=inet.issue())
         except ValueError as e:
             return dict(ok=False, reason=str(e))
 
-    @S.route('POST', '/api/inet/ip', pin=True, role='admin')
+    @ctx.route('POST', '/api/inet/ip', pin=True, role='admin')
     def ip(h, b):
         if inet.blockers():
             return dict(ok=False, reason=inet.blockers()[0])
@@ -383,6 +383,6 @@ def init(S):
         except RuntimeError as e:
             return dict(ok=False, reason=str(e))
 
-    if getattr(S, 'INET_LOOPS', True):
+    if getattr(ctx, 'INET_LOOPS', True):
         threading.Thread(target=inet.dns_loop, daemon=True).start()
         threading.Thread(target=inet.renew_loop, daemon=True).start()

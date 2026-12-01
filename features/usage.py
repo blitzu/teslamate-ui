@@ -169,12 +169,12 @@ PROVIDES = ()
 # --- /dependente ---
 
 
-def init(S):
-    @S.route('GET', '/api/usage')
+def init(ctx):
+    @ctx.route('GET', '/api/usage')
     def api(h, a):
-        hc = S.has_cars()
+        hc = ctx.has_cars()
         if hc is None:
-            raise S.DBDown()
+            raise ctx.DBDown()
         if hc is False:
             return dict(empty=True)
         car = int(a.get('car', 1))
@@ -187,25 +187,25 @@ def init(S):
         now = dt.datetime.utcnow().replace(microsecond=0)
         p_lo = p_hi = None
         if mode == 'range':
-            p_lo, p_hi, _ = S.list_filters(a, 'drive')
+            p_lo, p_hi, _ = ctx.list_filters(a, 'drive')
             n = max(1, (((p_hi or now) - p_lo).days + 1) if p_lo else 1)          # lungimea perioadei in zile (eticheta); fara limita de jos nu exista termen de comparatie
             lo = (p_lo - ((p_hi or now) - p_lo)) if p_lo else None
         else:
             lo = now - dt.timedelta(days=2 * n) if mode == 'days' else None         # in modul "km" luam cele mai noi curse si ne oprim cand avem destui km
-        rows = S.drives(car, 100000 if mode != 'km' else 5000, 0, lo, p_hi if mode == 'range' else None)
-        eff = (S.q('select efficiency e from cars where id=%s', (car,)) or [{}])[0].get('e')
+        rows = ctx.drives(car, 100000 if mode != 'km' else 5000, 0, lo, p_hi if mode == 'range' else None)
+        eff = (ctx.q('select efficiency e from cars where id=%s', (car,)) or [{}])[0].get('e')
         try:
             import zoneinfo
-            tz = zoneinfo.ZoneInfo(S.LOCAL_TZ)
+            tz = zoneinfo.ZoneInfo(ctx.LOCAL_TZ)
         except Exception:  # noqa
             tz = None
-        dc = getattr(S, 'DRIVECOST', None)
+        dc = getattr(ctx, 'DRIVECOST', None)
         try:
             costs = dc.costs(car, False) if dc else {}
         except Exception:  # noqa
             costs = {}
         out = summarize(rows, mode, n, now, float(eff) if eff else None, tz, costs, p_lo, p_hi)
-        idle_fn = getattr(S, 'IDLEUSE', None)
+        idle_fn = getattr(ctx, 'IDLEUSE', None)
         if idle_fn and out.get('km'):
             if out.get('span_days', 0) > IDLE_MAX_DAYS:
                 out['idle_skipped'] = 'long'                                       # calculul de stationare pe perioade foarte lungi e greu: nu il facem
@@ -214,6 +214,6 @@ def init(S):
                     lo_idle = now - dt.timedelta(days=n) if mode == 'days' else (p_lo or dt.datetime.fromisoformat(out['from_'])) if mode == 'range' else dt.datetime.fromisoformat(out['from_'])
                     add_idle(out, idle_fn(car, lo_idle, p_hi if mode == 'range' else None))
                 except Exception as e:  # noqa
-                    S.log('consum stationare in statistici:', str(e)[:100], flush=True)
+                    ctx.log('consum stationare in statistici:', str(e)[:100], flush=True)
                     out['idle_skipped'] = 'error'
         return out
