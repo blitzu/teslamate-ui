@@ -11,7 +11,7 @@ SETTINGS_EXT.push({
       ${last && last.error ? `<p class="note" style="color:#ffb3b3">✗ ${esc(last.error)}</p>` : ''}
       ${rows ? `<table class="bktab"><tr><th>${X('Tabel', 'Table')}</th><th>${X('Rânduri în copie', 'Rows in copy')}</th><th>${X('Rămas în urmă', 'Behind')}</th></tr>${rows}</table>` : ''}
       <p class="note">${X('Instantanee', 'Snapshots')}: ${st.snapshots.length ? st.snapshots.map((x) => esc(x.replace(/^teslamate-|\.db$/g, ''))).join(', ') : '—'}</p>
-      <div class="links"><a href="#" data-bk="sync">${X('Sincronizează acum', 'Sync now')}</a><a href="#" data-bk="teslamate">${X('Descarcă copia TeslaMate (.db)', 'Download TeslaMate copy (.db)')}</a><a href="#" data-bk="app">${X('Descarcă baza proprie (.db)', 'Download the app database (.db)')}</a></div>
+      <div class="links"><button type="button" data-bk="sync">${X('Sincronizează acum', 'Sync now')}</button><button type="button" data-bk="teslamate">${X('Descarcă copia TeslaMate (.db)', 'Download TeslaMate copy (.db)')}</button><button type="button" data-bk="app">${X('Descarcă baza proprie (.db)', 'Download the app database (.db)')}</button></div>
       <div class="toast" aria-live="polite" id="bkmsg" style="display:none"></div></div>`;
   },
   after() {
@@ -21,7 +21,7 @@ SETTINGS_EXT.push({
       const what = b.dataset.bk, pin = await getPin(); if (!pin) return;
       say(X('Se lucrează…', 'Working…'), 'busy');
       try {
-        const r = await fetch(what === 'sync' ? '/api/backup/sync' : '/api/backup/download', { method: 'POST', headers: { 'X-Pin': pin, 'Content-Type': 'application/json' }, body: JSON.stringify({ what }) });
+        const r = await postPin(what === 'sync' ? '/api/backup/sync' : '/api/backup/download', JSON.stringify({ what }), pin);
         if (r.status === 403) pinClear();
         if (what === 'sync') { const j = await r.json(); say(j.ok ? '✓ ' + X('Sincronizarea a pornit; reîncarcă pagina în câteva secunde.', 'Sync started; reload the page in a few seconds.') : '✗ ' + (j.reason || X('Eroare', 'Error')), j.ok ? 'ok' : 'bad'); return; }
         if (!r.ok) { const j = await r.json().catch(() => ({})); say('✗ ' + (j.reason || r.status), 'bad'); return; }

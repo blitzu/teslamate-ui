@@ -1,7 +1,21 @@
 /* Liste Curse / Incarcari: perioada (inclusiv interval ales), tag, marimea paginii. Starea se tine in browser. */
 const LFS = (() => { try { return JSON.parse(localStorage.getItem('lf') || '{}'); } catch (e) { return {}; } })();
-const lfGet = (k) => Object.assign({ p: k === 'charges' ? 90 : 'all', from: '', to: '', tag: '', n: 50 }, LFS[k] || {});
-const lfSet = (k, v) => { LFS[k] = Object.assign(lfGet(k), v); try { localStorage.setItem('lf', JSON.stringify(LFS)); } catch (e) { /* ignore */ } };
+/* Perioada e UNA SINGURA pentru toate listele si statisticile care o folosesc (Curse, Incarcari, Statistici incarcari, Consum in stationare, Harta): o schimbi intr-un loc si ramane
+   si in celelalte. Tag-ul si marimea paginii raman pe fiecare lista. Prima data se preia perioada pe care o aveai deja la Curse sau la Incarcari. */
+const LFP = (() => {
+  try { const v = JSON.parse(localStorage.getItem('period') || 'null'); if (v && v.p !== undefined) return v; } catch (e) { /* ignore */ }
+  const old = LFS.drives || LFS.charges || {};
+  return { p: old.p !== undefined ? old.p : 'all', from: old.from || '', to: old.to || '' };
+})();
+const lfGet = (k) => Object.assign({ tag: '', n: 50 }, LFS[k] || {}, { p: LFP.p, from: LFP.from, to: LFP.to });
+const lfSet = (k, v) => {
+  const { p, from, to, ...rest } = v;
+  if (p !== undefined) LFP.p = p;
+  if (from !== undefined) LFP.from = from;
+  if (to !== undefined) LFP.to = to;
+  LFS[k] = Object.assign({ tag: '', n: 50 }, LFS[k] || {}, rest);
+  try { localStorage.setItem('period', JSON.stringify(LFP)); localStorage.setItem('lf', JSON.stringify(LFS)); } catch (e) { /* ignore */ }
+};
 let LF_TAGS = [];
 async function lfLoadTags() { try { LF_TAGS = (await api('/api/tags')).tags || []; } catch (e) { LF_TAGS = []; } }
 
@@ -20,7 +34,8 @@ function lfQuery(k) {
 }
 function lfBar(k, o = {}) {
   const f = lfGet(k), P = [['all', X('Tot', 'All')], [30, X('30 zile', '30 days')], [90, X('90 zile', '90 days')], ['ytd', X('Anul acesta', 'This year')], ['ly', X('Anul trecut', 'Last year')], ['custom', X('Interval', 'Range')]];
-  return `<div class="seg lfseg" style="margin-top:12px">${P.map(([v, l]) => `<button data-lfp="${v}" class="${String(f.p) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>
+  return `<div class="seg lfseg" role="group" aria-label="${X('Perioadă', 'Period')}" style="margin-top:12px">${P.map(([v, l]) => `<button type="button" data-lfp="${v}" aria-pressed="${String(f.p) === String(v)}">${l}</button>`).join('')}</div>
+    <small class="mut lfnote">${X('Aceeași perioadă la Curse, Încărcări, Hartă și la Cifre (Sumar, Consum, Costuri, Statistici încărcări, Pe funcții).', 'The same period for Drives, Charges, Map and Numbers (Summary, Consumption, Costs, Charging stats, By function).')}</small>
     ${f.p === 'custom' ? `<div class="addf" style="margin-top:8px"><label>${X('De la', 'From')}<input type="date" id="lf_from" value="${esc(f.from)}"></label><label>${X('Până la', 'To')}<input type="date" id="lf_to" value="${esc(f.to)}"></label></div>` : ''}
     <div class="lfrow">${LF_TAGS.length ? `<label>${X('Tag', 'Tag')}<select id="lf_tag"><option value="">${X('toate', 'all')}</option>${LF_TAGS.map((t) => `<option value="${esc(t.name)}" ${t.name === f.tag ? 'selected' : ''}>${esc(t.name)} (${t.n})</option>`).join('')}</select></label>` : ''}
     ${o.noPage ? '' : `<label>${X('Pe pagină', 'Per page')}<select id="lf_n">${[25, 50, 100, 200].map((n) => `<option ${n === f.n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`}</div>`;

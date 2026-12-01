@@ -1,0 +1,309 @@
+{
+"charge_limit \"77\"": [
+"number",
+"set_value",
+{
+"entity_id": "number.tesla_ble_charging_limit",
+"value": 77
+}
+],
+"charge_limit 150": [
+"number",
+"set_value",
+{
+"entity_id": "number.tesla_ble_charging_limit",
+"value": 100
+}
+],
+"charge_limit 20": [
+"number",
+"set_value",
+{
+"entity_id": "number.tesla_ble_charging_limit",
+"value": 50
+}
+],
+"charge_limit 80": [
+"number",
+"set_value",
+{
+"entity_id": "number.tesla_ble_charging_limit",
+"value": 80
+}
+],
+"charge_start null": [
+"switch",
+"turn_on",
+{
+"entity_id": "switch.tesla_ble_charger"
+}
+],
+"charge_stop null": [
+"switch",
+"turn_off",
+{
+"entity_id": "switch.tesla_ble_charger"
+}
+],
+"charging_amps {\"amps\": 0}": [
+"number",
+"set_value",
+{
+"entity_id": "number.tesla_ble_charging_amps",
+"value": 1
+}
+],
+"charging_amps {\"amps\": 16}": [
+"number",
+"set_value",
+{
+"entity_id": "number.tesla_ble_charging_amps",
+"value": 16
+}
+],
+"charging_amps {\"amps\": 99}": [
+"number",
+"set_value",
+{
+"entity_id": "number.tesla_ble_charging_amps",
+"value": 48
+}
+],
+"climate_off null": [
+"climate",
+"set_hvac_mode",
+{
+"entity_id": "climate.tesla_ble_climate",
+"hvac_mode": "off"
+}
+],
+"climate_on null": [
+"climate",
+"set_hvac_mode",
+{
+"entity_id": "climate.tesla_ble_climate",
+"hvac_mode": "heat_cool"
+}
+],
+"cop {\"fan\": true, \"on\": true}": [
+"select",
+"select_option",
+{
+"entity_id": "select.tesla_ble_cabin_overheat_protection",
+"option": "On"
+}
+],
+"cop {\"on\": false}": [
+"select",
+"select_option",
+{
+"entity_id": "select.tesla_ble_cabin_overheat_protection",
+"option": "Off"
+}
+],
+"cop {\"on\": true}": [
+"select",
+"select_option",
+{
+"entity_id": "select.tesla_ble_cabin_overheat_protection",
+"option": "On"
+}
+],
+"cop_temp {\"level\": 0}": [
+"select",
+"select_option",
+{
+"entity_id": "select.tesla_ble_cabin_overheat_temperature",
+"option": "Low"
+}
+],
+"cop_temp {\"level\": 1}": [
+"select",
+"select_option",
+{
+"entity_id": "select.tesla_ble_cabin_overheat_temperature",
+"option": "Medium"
+}
+],
+"cop_temp {\"level\": 2}": [
+"select",
+"select_option",
+{
+"entity_id": "select.tesla_ble_cabin_overheat_temperature",
+"option": "High"
+}
+],
+"cop_temp {\"level\": 77}": [
+"select",
+"select_option",
+{
+"entity_id": "select.tesla_ble_cabin_overheat_temperature",
+"option": "High"
+}
+],
+"defrost {\"on\": true}": [
+"climate",
+"set_preset_mode",
+{
+"entity_id": "climate.tesla_ble_climate",
+"preset_mode": "Defrost"
+}
+],
+"defrost {}": [
+"climate",
+"set_preset_mode",
+{
+"entity_id": "climate.tesla_ble_climate",
+"preset_mode": "Normal"
+}
+],
+"flash null": [
+"button",
+"press",
+{
+"entity_id": "button.tesla_ble_flash_lights"
+}
+],
+"frunk null": [
+"cover",
+"open_cover",
+{
+"entity_id": "cover.tesla_ble_frunk"
+}
+],
+"honk null": [
+"button",
+"press",
+{
+"entity_id": "button.tesla_ble_sound_horn"
+}
+],
+"lock null": [
+"lock",
+"lock",
+{
+"entity_id": "lock.tesla_ble_doors"
+}
+],
+"nu_exista null": null,
+"port_close null": [
+"cover",
+"close_cover",
+{
+"entity_id": "cover.tesla_ble_charge_port_door"
+}
+],
+"port_open null": [
+"cover",
+"open_cover",
+{
+"entity_id": "cover.tesla_ble_charge_port_door"
+}
+],
+"seat_heater {\"level\": 1, \"seat\": 2}": null,
+"seat_heater {\"level\": 2, \"seat\": 0}": [
+"select",
+"select_option",
+{
+"entity_id": "select.tesla_ble_front_left_seat_climate",
+"option": "Medium heat"
+}
+],
+"seat_heater {\"level\": 3, \"seat\": 1}": [
+"select",
+"select_option",
+{
+"entity_id": "select.tesla_ble_front_right_seat_climate",
+"option": "High heat"
+}
+],
+"seat_heater {\"level\": 9, \"seat\": 1}": [
+"select",
+"select_option",
+{
+"entity_id": "select.tesla_ble_front_right_seat_climate",
+"option": "High heat"
+}
+],
+"sentry_off null": [
+"switch",
+"turn_off",
+{
+"entity_id": "switch.tesla_ble_sentry_mode"
+}
+],
+"sentry_on null": [
+"switch",
+"turn_on",
+{
+"entity_id": "switch.tesla_ble_sentry_mode"
+}
+],
+"set_temps {\"driver\": 22}": [
+"climate",
+"set_temperature",
+{
+"entity_id": "climate.tesla_ble_climate",
+"temperature": 22.0
+}
+],
+"set_temps {\"driver\": 40}": [
+"climate",
+"set_temperature",
+{
+"entity_id": "climate.tesla_ble_climate",
+"temperature": 28
+}
+],
+"set_temps {\"driver\": 5}": [
+"climate",
+"set_temperature",
+{
+"entity_id": "climate.tesla_ble_climate",
+"temperature": 15
+}
+],
+"set_temps {}": [
+"climate",
+"set_temperature",
+{
+"entity_id": "climate.tesla_ble_climate",
+"temperature": 21.0
+}
+],
+"steering_heater {\"on\": false}": [
+"switch",
+"turn_off",
+{
+"entity_id": "switch.tesla_ble_heated_steering"
+}
+],
+"steering_heater {\"on\": true}": [
+"switch",
+"turn_on",
+{
+"entity_id": "switch.tesla_ble_heated_steering"
+}
+],
+"trunk null": [
+"cover",
+"open_cover",
+{
+"entity_id": "cover.tesla_ble_trunk"
+}
+],
+"unlock null": [
+"lock",
+"unlock",
+{
+"entity_id": "lock.tesla_ble_doors"
+}
+],
+"wake null": [
+"button",
+"press",
+{
+"entity_id": "button.tesla_ble_wake_up"
+}
+]
+}

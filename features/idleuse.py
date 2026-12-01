@@ -169,6 +169,12 @@ def summarize(res, price=None, driving_kwh=None, grid_price=None):
                 skipped_kwh=round(res['skipped_kwh'], 2), skipped_n=res['skipped_n'])
 
 
+# --- dependente (tools/gen_needs.py) ---
+NEEDS = ('DBDown', 'DRIVECOST', 'ENERGYSRC', 'LOCAL_TZ', 'OWN', 'cget', 'drives', 'has_cars', 'list_filters', 'q', 'route',)
+PROVIDES = ('IDLEUSE',)
+# --- /dependente ---
+
+
 def init(S):
     def tzoff():
         try:
@@ -241,15 +247,8 @@ def init(S):
                 den += float(d['kwh'])
         return (num / den if den > 1 else None), km
 
-    @S.route('GET', '/api/idleuse')
-    def api(h, a):
-        hc = S.has_cars()
-        if hc is None:
-            raise S.DBDown()
-        if hc is False:
-            return dict(empty=True)
-        car = int(a.get('car', 1))
-        lo, hi, _ = S.list_filters(a, 'drive')
+    def compute(car, lo, hi):
+        """Consumul in afara condusului pentru [lo, hi) (datetime UTC fara fus; None = fara limita). Folosit si de pagina de statistici de consum."""
         samples, busy, sentry, eff, plug = load(car, lo, hi)
         P = lambda x: x.replace(tzinfo=dt.timezone.utc).timestamp()
         es = getattr(S, 'ENERGYSRC', None)
@@ -265,3 +264,16 @@ def init(S):
         out['eff'] = round(eff, 4)
         out['period'] = dict(from_=lo.isoformat() if lo else None, to=hi.isoformat() if hi else None)
         return out
+
+    S.IDLEUSE = compute
+
+    @S.route('GET', '/api/idleuse')
+    def api(h, a):
+        hc = S.has_cars()
+        if hc is None:
+            raise S.DBDown()
+        if hc is False:
+            return dict(empty=True)
+        car = int(a.get('car', 1))
+        lo, hi, _ = S.list_filters(a, 'drive')
+        return compute(car, lo, hi)

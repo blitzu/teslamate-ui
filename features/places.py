@@ -40,6 +40,12 @@ def clean(b):
     return dict(name=name, lat=lat, lon=lon, price=price, radius=max(30, min(radius, 2000)))
 
 
+# --- dependente (tools/gen_needs.py) ---
+NEEDS = ('OWN', 'route',)
+PROVIDES = ('PLACES',)
+# --- /dependente ---
+
+
 def init(S):
     S.OWN.migrate('places', ['create table places (id integer primary key, name text not null, lat real not null, lon real not null, radius integer not null default 150, price real not null, ts real)'])
     cache = {'t': 0, 'rows': []}

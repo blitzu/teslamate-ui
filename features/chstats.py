@@ -60,6 +60,12 @@ def summarize(rows, tz=None):
                 months=[dict(month=m['month'], ac=round(m['ac'], 1), dc=round(m['dc'], 1)) for m in sorted(months.values(), key=lambda m: m['month'])][-24:])
 
 
+# --- dependente (tools/gen_needs.py) ---
+NEEDS = ('DBDown', 'LOCAL_TZ', '_charges_rows', 'has_cars', 'list_filters', 'q', 'route',)
+PROVIDES = ()
+# --- /dependente ---
+
+
 def init(S):
     @S.route('GET', '/api/chstats')
     def stats(h, a):

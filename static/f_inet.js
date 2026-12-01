@@ -23,7 +23,7 @@ SETTINGS_EXT.push({
       <h3 class="sub">${X('Adrese permise din rețeaua locală', 'Addresses allowed from the local network')}</h3>
       <label class="cf">${X('Nume de domeniu separate prin virgulă (adresele IP, localhost, .local și adresa aplicației sunt mereu permise)', 'Domain names separated by commas (IP addresses, localhost, .local and the app address are always allowed)')}<input id="allowed_hosts" value="${esc(n.allowed_hosts || '')}" placeholder="masina.exemplu.ro" autocomplete="off"></label>
       <div class="note" id="inet_status" style="margin:12px 0 0"></div>
-      <div class="links"><a href="#" id="inet_save">${X('Salvează', 'Save')}</a><a href="#" id="inet_issue">${X('Obține certificatul acum', 'Get the certificate now')}</a></div>
+      <div class="links"><button type="button" id="inet_save">${X('Salvează', 'Save')}</button><button type="button" id="inet_issue">${X('Obține certificatul acum', 'Get the certificate now')}</button></div>
       <div class="toast" aria-live="polite" id="inet_msg" style="display:none"></div></div>`;
   },
   after() {

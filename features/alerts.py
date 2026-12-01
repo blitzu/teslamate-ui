@@ -229,6 +229,12 @@ class Engine:
                 self.rain_alerted[car] = True                                # marcat doar dupa trimitere: in orele de liniste reincercam
 
 
+# --- dependente (tools/gen_needs.py) ---
+NEEDS = ('BG_TASKS', 'KIND_ROUTE', 'LIVE', 'MQTT_HOOKS', 'OWN', '_get_text', 'app_link', 'log', 'notify', 'notify_clear', 'route',)
+PROVIDES = ('ALERTS',)
+# --- /dependente ---
+
+
 def init(S):
     S.OWN.migrate('alerts', [
         'create table alerts_log (id integer primary key, ts real not null, car integer, key text not null, severity text, title text, msg text)',

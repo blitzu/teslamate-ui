@@ -4,6 +4,12 @@ import json
 DEFAULT_KINDS = dict(alert=True, maint=True, report=True, app_update=True, low_batt=False, update=False, charge_done=False, charge_cost=False, plugged=False, door=False, rule=False, handoff=True, test=True)
 
 
+# --- dependente (tools/gen_needs.py) ---
+NEEDS = ('NOTIFY_SINKS', 'OWN', 'cget', 'http', 'log', 'route',)
+PROVIDES = ('TELEGRAM_SEND',)
+# --- /dependente ---
+
+
 def init(S):
     def creds():
         return str(S.cget('telegram_token', 'TELEGRAM_TOKEN', '')), str(S.cget('telegram_chat', 'TELEGRAM_CHAT', ''))

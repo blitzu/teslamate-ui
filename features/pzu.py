@@ -50,6 +50,12 @@ def cheapest(total_kwh, slots, price_kwh, max_slot_kwh):
     return out if left <= 1e-6 else None
 
 
+# --- dependente (tools/gen_needs.py) ---
+NEEDS = ('CURRENCY', 'DBDown', 'LOCAL_TZ', 'OWN', '_charges_rows', '_get_text', 'cget', 'has_cars', 'log', 'q', 'route',)
+PROVIDES = ('PZU',)
+# --- /dependente ---
+
+
 def init(S):
     S.OWN.migrate('pzu', ['create table pzu_prices (ts integer primary key, eur_mwh real not null)'])
     DEFAULT = dict(addon=0.0, vat=21.0, from_h=22, to_h=7)

@@ -5,21 +5,14 @@ EXTRA_MENU.push(['chstats', 'Statistici încărcări', 'Charging stats', 'chstat
 /* bare (eventual suprapuse), cu eticheta sub fiecare: items [{l, v: [a, b?]}] */
 function chBars(items, colors, o = {}) {
   if (!items.length || !items.some((i) => i.v.some((x) => x > 0))) return `<div class="mut" style="padding:16px 0;font-size:13px">${X('Prea puține date', 'Not enough data')}</div>`;
-  const W = 340, H = o.h || 130, pb = 20, mx = Math.max(...items.map((i) => i.v.reduce((s, x) => s + x, 0)), 1), bw = (W - 8) / items.length;
-  const bars = items.map((it, i) => {
-    let y = H - pb;
-    return it.v.map((v, k) => { const h = (v / mx) * (H - pb - 16); y -= h; return h > 0 ? `<rect x="${4 + i * bw + bw * .12}" y="${y}" width="${Math.max(2, bw * .76)}" height="${Math.max(h, 1.5)}" rx="2" fill="${colors[k]}"/>` : ''; }).join('');
-  }).join('');
-  const every = items.length > 14 ? Math.ceil(items.length / 10) : 1;
-  const labs = items.map((it, i) => (i % every === 0 ? `<text x="${4 + i * bw + bw / 2}" y="${H - 5}" text-anchor="middle">${esc(it.l)}</text>` : '')).join('');
-  return `<svg viewBox="0 0 ${W} ${H}">${bars}${labs}<text x="${W - 4}" y="10" text-anchor="end">max ${nf(mx, o.dec || 0)}${o.unit ? ' ' + o.unit : ''}</text></svg>`;
+  return barChart(items, colors, { h: o.h || 130, dec: o.dec || 0, unit: o.unit });                  // implementarea comuna: static/lib.js
 }
 
 PAGES.chstats = {
   nav: 'charges',
   async render() {
     await lfLoadTags();
-    const bar = lfBar('chstats', { noPage: true }), head = `<a class="back" href="#/charges">‹ ${X('Încărcări', 'Charges')}</a><div class="top"><h1>${X('Statistici încărcări', 'Charging stats')}</h1><small>${X('AC față de DC, viteza de încărcare pe procente de baterie și nivelul la care încarci. Din datele TeslaMate, pe perioada aleasă.', 'AC versus DC, charging speed by battery level and the level you charge at. From the TeslaMate data, for the chosen period.')}</small></div>${bar}`;
+    const bar = lfBar('chstats', { noPage: true }), head = `<div class="top"><h1>${X('Statistici încărcări', 'Charging stats')}</h1><small>${X('AC față de DC, viteza de încărcare pe procente de baterie și nivelul la care încarci. Din datele TeslaMate, pe perioada aleasă.', 'AC versus DC, charging speed by battery level and the level you charge at. From the TeslaMate data, for the chosen period.')}</small></div>${bar}`;
     let d; try { d = await api('/api/chstats?car=' + car + lfQuery('chstats')); } catch (e) { return head + `<div class="empty">${X('Nu pot încărca statisticile.', 'Cannot load the stats.')}</div>`; }
     if (d.empty) return head + `<div class="empty">${X('Statisticile cer o mașină reală în TeslaMate (nu merg în demo).', 'The stats need a real car in TeslaMate (not available in the demo).')}</div>`;
     const ac = d.kinds.ac, dc = d.kinds.dc, none = !ac.n && !dc.n;

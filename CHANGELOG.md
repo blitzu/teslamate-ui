@@ -3,6 +3,39 @@
 All notable changes are listed here, newest first. Versions follow [Semantic Versioning](https://semver.org): *major* = breaking change, *minor* = new features, *patch* = fixes.
 Each version below becomes the text of its GitHub release and is shown in the app (Settings → Version & updates).
 
+## 2.0.0 - 2026-12-01
+
+A major release of the product: a new structure of the app, one definition for the money and the consumption figures, and two new touches on the Car page. The old addresses (`#/...`, `/api/*`, shared links, push notification links) keep working, so nothing you saved breaks.
+
+### New features
+- **New navigation: six areas instead of a flat list of 20 pages.** **Car**, **Drives**, **Charging**, **Numbers**, **Alerts & rules** and **Settings**; inside an area a row of sections sits under the title (for example Numbers: Summary, Costs, Consumption, Battery, Parked, By function, Reports) and the current section is marked. Touch targets are at least 44 px, the bottom bar respects the phone's safe area, and a viewer (an account without rights) sees only the live car page.
+- **One period for the lists and statistics.** The period you pick (All, 30 days, 90 days, This year, Last year, Range) is shared by Drives, Charges, Charging stats, Idle energy use, Summary, Consumption stats, Costs and the Map; the page size and the tag filter stay per list.
+- **New page: Numbers › Costs.** The main figure is the money you actually paid for energy in the period (entered by you › prepaid credit › Tesla's cost › real cost from Home Assistant with your own solar at 0 › saved place › TeslaMate), with where you paid it, per 100 km, per day, and charts: paid per day / week / month (home vs stations and other), the cumulative amount and the cost per 100 km over time. Summary also shows what you paid per day.
+- **Consumption stats include the parked consumption and the real total cost** (a section *Everything included*: climate and preheating, battery heating, Sentry, the car awake, sleep).
+- **Weather behind the car.** On the Car page the picture of the car sits on the real weather where the car is: clear or cloudy sky by day, moon and stars by night, clouds, drizzle to heavy rain, snow, fog and thunderstorms, with the season on top (falling leaves in autumn, petals in spring, pollen by day and fireflies by night in summer, soft snow in winter), a tinted horizon and the season in the label. The weather is read by your browser from Open-Meteo (no key); the car position is rounded to 0.1° (about 11 km) and cached for 15 minutes; without network the scene falls back to season and day/night. Animations use only transform and opacity, stay off when the system asks for reduced motion, and have a pause button.
+- **Prepaid credits in date order.** The credit packs are listed chronologically by the date you received them (newest first on request) and the date is shown on each pack. A pack added late with an earlier date recalculates the charge costs, the voucher allocation and the drive costs from that date onwards.
+
+### Changes
+- **One cost for each charge, everywhere.** The cost of a charge is worked out in one place and used by the lists, Summary, Costs, the cost of each drive, the reports, the credit page and the stations, so the same charge shows the same amount everywhere.
+- **One Wh/km rule everywhere.** Consumption stats, Summary, Trips, the periodic Reports, the Software before/after comparison and the single-drive pages count a drive only if its energy is known and positive, it is at least 1 km long and it is at most 1500 Wh/km; the consumption of a set of drives is its total energy over its total distance.
+- **Confirmations are proper dialogs** (native modal dialogs in the style of the app instead of the browser's *confirm* / *alert*), all remaining links that behaved like buttons are real buttons, and the period buttons tell screen readers which one is selected.
+- **One bar chart and one way to send a command with the PIN** for the whole app; a shared style sheet of design variables; the "back" links of the pages that became sections are gone.
+- The statistics API (`/api/overview`) accepts a start and an end date. The in-car screen no longer shows dashes for tyres (and the 3/4 view no longer shows "— bar" chips) on a car without pressure sensors.
+
+### Fixes
+- **A viewer could read more than intended.** An account signed in through Cloudflare Access that is neither the administrator nor listed in *Roles* could read the drives, charges, overview, battery, sleep, rules and profiler data; a viewer now sees only the live state and the app information.
+- **"Load more" stopped at 200 rows** on the drives and charges lists; the ceiling is now 2001.
+- **Changing a charge's cost or provider shows up at once** (the drive costs and the provider list were cached for 30 seconds).
+- **Manually entered charge costs are part of the daily backup** (a copy of `charge_meta.json`, the last 7).
+
+### Improvements
+- **Faster start.** The app files are compressed (gzip), validated with an ETag and cached for a year when the address carries the current build fingerprint; `extra.js` is split into 16 files, one per section.
+- `/api/health` (signed in) lists the feature modules that failed to start and the access-decision check; `STRICT_FEATURES=1` makes the server refuse to start when a module fails.
+- The installer (`install.sh`) packs the feature modules and the version file.
+
+### Internal
+- `server.py` went from 4,280 to about 1,500 lines: log, JSON files, Postgres access, Home Assistant / BLE, the Tesla Fleet API and authentication moved to `core/`; the profiler, the Tessie import, notifications and rules, costs, history and updates moved to `features/`; every route (GET and POST) is a registered route with its role and PIN declared; each module declares the names it uses from the server. Frozen tests cover the route list, the access decision for every role, every Tesla command payload and every BLE translation.
+
 ## 1.18.0 - 2026-11-13
 
 ### New features

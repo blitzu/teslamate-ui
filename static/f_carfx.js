@@ -84,7 +84,7 @@ function carView34(c, L) {
   if (carAsleep(L)) s += `<g class="fxz" fill="#8fb4ff" font-weight="800" font-family="system-ui,sans-serif"><text x="${g.z[0]}" y="${g.z[1] + 90}" font-size="90">z</text><text x="${g.z[0] + 70}" y="${g.z[1] + 20}" font-size="120">z</text><text x="${g.z[0] + 150}" y="${g.z[1] - 70}" font-size="150">z</text></g>`;
   if (L.state === 'updating') s += `<ellipse class="fxu" cx="${g.ground[0]}" cy="${g.ground[1]}" rx="${g.ground[2]}" ry="${g.ground[3]}" fill="none" stroke="#7aa8ff" stroke-width="9" stroke-dasharray="50 30"/>`;
   const right = st.doorsKnown && (st.doors.fr || st.doors.rr);
-  const pills = ['fl', 'rl'].map((k) => { const v = L['tpms_pressure_' + k]; return `<span class="tw34 ${v != null && v < 2.5 ? 'low' : ''}" style="left:${g.wheels[k][0]}%;top:${g.wheels[k][1]}%">${v == null ? '—' : nf(v, 1)}<small>bar</small></span>`; }).join('');
+  const pills = c.tpms === 'none' ? '' : ['fl', 'rl'].map((k) => { const v = L['tpms_pressure_' + k]; return `<span class="tw34 ${v != null && v < 2.5 ? 'low' : ''}" style="left:${g.wheels[k][0]}%;top:${g.wheels[k][1]}%">${v == null ? '—' : nf(v, 1)}<small>bar</small></span>`; }).join('');
   return `<div class="cw34 ${carStateClass(L)}"><img src="${esc(c.image34)}" alt=""><svg class="fx34" viewBox="0 0 1920 1120" aria-hidden="true"><defs><filter id="fxb34" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="22"/></filter></defs>${s}</svg>${pills}`
     + (right ? `<span class="fxnote">${X('Ușă pe partea dreaptă deschisă', 'Right-side door open')}</span>` : '') + '</div>';
 }

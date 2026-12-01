@@ -103,6 +103,12 @@ def view(share, live, now=None, home=HOME, drive_start=None):
     return out
 
 
+# --- dependente (tools/gen_needs.py) ---
+NEEDS = ('OWN', 'PUBLIC_ROUTES', 'STATIC', 'audit', 'cget', 'demo_trip', 'has_cars', 'live_for', 'q', 'route', 'trip',)
+PROVIDES = ('share_view',)
+# --- /dependente ---
+
+
 def init(S):
     S.OWN.migrate('share', ['create table shares (id integer primary key, h text not null unique, created real not null, expires real not null, car integer, label text, hide_home integer default 1, show_dest integer default 1, revoked integer default 0, views integer default 0, last_view real, by text)',
                                  'alter table shares add column trips text'])

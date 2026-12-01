@@ -10,6 +10,7 @@ import decimal
 import json
 import os
 import re
+import shutil
 import sqlite3
 import threading
 import time
@@ -175,9 +176,30 @@ class Backup:
         self.db.run('insert into _status(k, v) values(?, ?) on conflict(k) do update set v=excluded.v', ('last', json.dumps(st)))
         return dict(ok=not err, **st)
 
+    def snapshot_app_files(self):
+        """Costurile / furnizorii introdusi manual la incarcari (`charge_meta.json`) exista doar in aplicatie, nu in TeslaMate: o copie pe zi, pastrata KEEP_SNAPSHOTS zile,
+        ca sa nu se piarda odata cu discul sau o stergere accidentala. Intoarce numele copiei de azi (sau None daca fisierul nu exista)."""
+        src = getattr(self.S, 'METAFILE', None) or (self.S.DATA_DIR + '/charge_meta.json')
+        if not os.path.exists(src):
+            return None
+        dst = os.path.join(self.snapdir, 'charge_meta-%s.json' % dt.date.today().strftime('%Y%m%d'))
+        if not os.path.exists(dst):
+            tmp = dst + '.part'
+            shutil.copyfile(src, tmp)
+            os.chmod(tmp, 0o600)
+            os.replace(tmp, dst)
+        old = sorted(f for f in os.listdir(self.snapdir) if re.fullmatch(r'charge_meta-\d{8}\.json', f))
+        for f in old[:-KEEP_SNAPSHOTS]:
+            try:
+                os.remove(os.path.join(self.snapdir, f))
+            except OSError:
+                pass
+        return dst
+
     def snapshot(self):
         """Instantaneu consistent al copiei (API-ul de backup SQLite), pastrat KEEP_SNAPSHOTS zile."""
         os.makedirs(self.snapdir, exist_ok=True)
+        self.snapshot_app_files()
         name = os.path.join(self.snapdir, 'teslamate-%s.db' % dt.date.today().strftime('%Y%m%d'))
         if os.path.exists(name):
             return name
@@ -201,9 +223,10 @@ class Backup:
     def status(self):
         row = self.db.one("select v from _status where k='last'")
         last = json.loads(row['v']) if row else None
-        snaps = sorted(f for f in os.listdir(self.snapdir) if not f.endswith('.part')) if os.path.isdir(self.snapdir) else []
+        names = sorted(f for f in os.listdir(self.snapdir) if not f.endswith('.part')) if os.path.isdir(self.snapdir) else []
+        snaps = [f for f in names if not f.startswith('charge_meta-')]
         size = os.path.getsize(self.path) if os.path.exists(self.path) else 0
-        return dict(last=last, running=self.running, size=size, snapshots=snaps, every=SYNC_EVERY)
+        return dict(last=last, running=self.running, size=size, snapshots=snaps, every=SYNC_EVERY, app_copies=[f for f in names if f.startswith('charge_meta-')])
 
     def copy_for_download(self):
         """Copie consistenta intr-un fisier temporar (fisierul viu poate fi modificat in timp ce se descarca)."""
@@ -216,6 +239,12 @@ class Backup:
             finally:
                 dst.close()
         return tmp
+
+
+# --- dependente (tools/gen_needs.py) ---
+NEEDS = ('BG_TASKS', 'DATA_DIR', 'DB', 'DB_SEM', 'METAFILE', 'OWN', 'Raw', 'has_cars', 'log', 'route',)
+PROVIDES = ('BACKUP',)
+# --- /dependente ---
 
 
 def init(S):

@@ -3,6 +3,7 @@ WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 COPY *.py VERSION CHANGELOG.md ./
+COPY core core
 COPY features features
 COPY static static
 ARG BUILD_COMMIT=

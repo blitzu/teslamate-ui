@@ -49,6 +49,12 @@ def encrypt(payload, p256dh, auth, as_priv=None, salt=None):
     return salt + struct.pack('>IB', 4096, len(as_pub)) + as_pub + body
 
 
+# --- dependente (tools/gen_needs.py) ---
+NEEDS = ('APPURL', 'KIND_ROUTE', 'NOTIFY_SINKS', 'OWN', 'log', 'route',)
+PROVIDES = ('PUSH_DELIVER',)
+# --- /dependente ---
+
+
 def init(S):
     S.OWN.migrate('push', ['create table push_subs (id integer primary key, endpoint text not null unique, p256dh text not null, auth text not null, role text, ua text, created real, last_ok real, fails integer default 0)'])
     S.KIND_ROUTE.setdefault('test', '#/settings')

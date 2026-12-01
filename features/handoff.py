@@ -25,6 +25,12 @@ def summarize(drives):
     return dict(drives=len(drives), km=round(km, 1), speed_max=max((d['speed_max'] or 0) for d in drives), start=drives[0]['start_date'], end=drives[-1]['end_date'], places=places[:12])
 
 
+# --- dependente (tools/gen_needs.py) ---
+NEEDS = ('BG_TASKS', 'DRIVE_SQL', 'KIND_ROUTE', 'OWN', 'log', 'notify', 'q', 'route', 'run_command',)
+PROVIDES = ()
+# --- /dependente ---
+
+
 def init(S):
     S.OWN.migrate('handoff', ['create table handoffs (id integer primary key, car integer, started real, ends real, ended real, modes text, limit_mph integer, label text, report text)'])
 

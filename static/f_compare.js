@@ -165,7 +165,7 @@ PAGES.compare = {
     }
     window.__cmp = { ids, trips };
     const opts = list.filter((t) => !ids.includes(t.id)).slice(0, 200).map((t) => `<option value="${t.id}">${esc(new Date(T(t.start)).toLocaleDateString(LOC(), { day: 'numeric', month: 'short', year: '2-digit' }))} · ${esc(tr(t.start_name || '—'))} → ${esc(tr(t.end_name || '—'))} · ${nf(t.km)} km</option>`).join('');
-    const chips = trips.map((c, i) => `<div class="ct-trip">${ctDot(CT_COL[i])}<div><b>${i === 0 ? X('Principală', 'Main trip') : X('Comparația ', 'Comparison ') + i}</b><small>${esc(ctName(c))} · ${esc(ctDate(c))}</small></div><a href="#" data-ctrm="${c.id}" aria-label="${X('Scoate', 'Remove')}">✕</a></div>`).join('');
+    const chips = trips.map((c, i) => `<div class="ct-trip">${ctDot(CT_COL[i])}<div><b>${i === 0 ? X('Principală', 'Main trip') : X('Comparația ', 'Comparison ') + i}</b><small>${esc(ctName(c))} · ${esc(ctDate(c))}</small></div><button type="button" class="lnk" data-ctrm="${c.id}" aria-label="${X('Scoate', 'Remove')}">✕</button></div>`).join('');
     const picker = ids.length < 3 ? `<div class="addf" style="margin-top:10px"><label>${ids.length ? X('Adaugă o comparație', 'Add a comparison') : X('Alege călătoria principală', 'Pick the main trip')}<select id="ct_add"><option value="">—</option>${opts}</select></label></div>` : '';
     if (!trips.length) return head + `<div class="card cfg">${picker}</div>`;
     return head + `<div class="card cfg" style="padding:10px 14px">${chips}${picker}</div>${ids.length < 3 ? '<div id="ct_sim"></div>' : ''}
@@ -245,7 +245,7 @@ PAGES.timeline = {
     return back + `<div class="top"><h1 style="font-size:21px">${esc(ctName(c))}</h1><small>${esc(ctDate(c))} · ${nf(c.km, 1)} km · ${ctClock(c.t1 - c.t0)}</small></div>
       <div class="map big" id="tlmap" style="height:38vh"></div>
       <div class="ct-sw"><div class="ct-cards" id="tl_cards"><div class="ct-c cur" id="tl_cur"></div><div class="ct-c" id="tl_gen"></div><div class="ct-c" id="tl_alt"></div><div class="ct-c" id="tl_en"></div></div><div class="ct-dots" id="tl_dots"><i class="on"></i><i></i><i></i><i></i></div></div>
-      <div class="card ct-chart"><div class="ct-top"><b id="tl_d"></b><b id="tl_e"></b><a href="#" id="tl_reset">${X('Toată călătoria', 'Whole trip')}</a></div>
+      <div class="card ct-chart"><div class="ct-top"><b id="tl_d"></b><b id="tl_e"></b><button type="button" class="lnk" id="tl_reset">${X('Toată călătoria', 'Whole trip')}</button></div>
         <div class="ct-plot" id="tl_plot"><svg viewBox="0 0 1000 200" preserveAspectRatio="none" id="tl_svg"></svg><div class="ct-out l" id="tl_ol"></div><div class="ct-out r" id="tl_or"></div><div class="ct-sel" id="tl_sel"><i class="ct-h l" id="tl_hl"></i><i class="ct-h r" id="tl_hr"></i></div><div class="ct-cursor" id="tl_cs"></div></div>
         <div class="ct-ax"><span id="tl_a0"></span><span id="tl_a1"></span></div>
         <div class="ct-leg"><span style="--c:#b69bff">${X('Altitudine', 'Altitude')}</span><span style="--c:#ff9a3c">${X('Baterie', 'Battery')}</span><span style="--c:#8f99a4">${X('Staționare', 'Stationary')}</span><span style="--c:#6fd6b8">${X('Încărcare', 'Charging')}</span></div></div>

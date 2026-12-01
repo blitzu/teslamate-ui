@@ -30,13 +30,14 @@
       const v = l['tpms_pressure_' + k];
       return `<div><small>${X(ro, en)}</small><br><span class="${v != null && v < 2.5 ? 'bad' : ''}">${n(v, 1)}</span></div>`;
     }).join('');
+    const hasTp = ['fl', 'fr', 'rl', 'rr'].some((k) => l['tpms_pressure_' + k] != null);          // masina fara senzori TPMS: fara casuta cu 4 liniute
     $('main').innerHTML = `<div class="t big"><i>${X('Baterie', 'Battery')}</i><b class="${soc != null && soc < 20 ? 'bad' : ''}">${n(soc)}<small>%</small></b>
         <div class="bar"><div style="width:${Math.max(0, Math.min(100, soc || 0))}%;${soc != null && soc < 20 ? 'background:var(--red)' : ''}"></div></div><span>${n(rng)} km${l.charge_limit_soc ? ' · ' + X('limită ', 'limit ') + l.charge_limit_soc + '%' : ''}</span></div>
       ${status}
       ${tile(X('Interior', 'Cabin'), n(l.inside_temp), '°C', X('exterior ', 'outside ') + n(l.outside_temp) + '°C')}
       ${tile(X('Blocată', 'Locked'), l.locked ? '🔒' : '🔓', '', l.sentry_mode ? 'Sentry' : (l.doors_open ? X('uși deschise', 'doors open') : ''), l.locked ? 'ok' : 'warn')}
       ${tile('Odometer', n(l.odometer), 'km', l.version ? 'v' + esc(l.version) : '')}
-      <div class="t wide"><i>${X('Anvelope (bar)', 'Tyres (bar)')}</i><div class="tp">${tp}</div></div>`;
+      ${hasTp ? `<div class="t wide"><i>${X('Anvelope (bar)', 'Tyres (bar)')}</i><div class="tp">${tp}</div></div>` : ''}`;
   }
 
   function tick() {

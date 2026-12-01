@@ -66,6 +66,12 @@ def clean(b):
     return r
 
 
+# --- dependente (tools/gen_needs.py) ---
+NEEDS = ('KIND_ROUTE', 'LIVE', 'LOCAL_TZ', 'MQTT_HOOKS', 'OWN', 'notify', 'route',)
+PROVIDES = ()
+# --- /dependente ---
+
+
 def init(S):
     S.OWN.migrate('zones', ['create table zone_rules (id integer primary key, name text, kind text, pattern text, lim integer, win text, scope text, enabled integer, cooldown integer, last_fired real, fired integer default 0)',
                             'create table zone_log (id integer primary key, ts real, rule integer, name text, msg text)'])

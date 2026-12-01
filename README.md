@@ -17,7 +17,9 @@ A mobile-first, [Tessie](https://tessie.com)-style web app (installable PWA) on 
 
 | Area | What you get |
 |---|---|
-| **Car** | Live state via TeslaMate MQTT (battery, range, charging, locks, doors, tyre pressure if available), top-down car picture, map, last drive/charge, **sleep card** (asleep since, last sleep, sleep in the last 24 h) |
+| **Car** | Live state via TeslaMate MQTT (battery, range, charging, locks, doors, tyre pressure if available), top-down car picture, map, last drive/charge, **sleep card** (asleep since, last sleep, sleep in the last 24 h), and the **real weather behind the car** (sky, rain, snow, fog, thunderstorm, with the season on top; read by the browser from Open-Meteo, can be paused) |
+| **Navigation** | Six areas — Car, Drives, Charging, Numbers, Alerts & rules, Settings — with a row of sections under each title; one **period** (All / 30 days / 90 days / year / range) shared by the lists, the statistics and the map |
+| **Costs** (Numbers) | What you actually paid for energy in the period (your own entry › prepaid credit › Tesla's cost › real cost from Home Assistant › saved place › TeslaMate), where you paid it, per 100 km and per day, with charts - [docs/costs.md](docs/costs.md) |
 | **Controls** | Lock/unlock, climate, charging start/stop, charge port, sentry, frunk/trunk, vent/close windows, flash/honk, charge limit, **HomeLink**. Through the Fleet API, or **locally over BLE via Home Assistant** (see below) |
 | **Climate page** | Target temperature, 5 heated seats on the car picture, heated steering wheel, defrost, cabin overheat protection and its threshold |
 | **Charging control** | Charging current (A), scheduled charging and scheduled departure/preconditioning (current Tesla schedule model — add/remove), **energy source of each charge** (grid vs solar, estimated, via Home Assistant) |

@@ -6,7 +6,7 @@ PAGES.reports = {
   nav: 'reports',
   async render() {
     const head = `<div class="top"><h1>${X('Rapoarte', 'Reports')}</h1></div>
-      <div class="chips">${[['reports', X('Rapoarte', 'Reports')], ['pzu', X('Cât ar fi costat la PZU', 'What PZU would have cost')]].map(([k, l]) => `<a href="#" class="chip ${rpTab === k ? 'on' : ''}" data-rptab="${k}">${l}</a>`).join('')}</div>`;
+      <div class="chips">${[['reports', X('Rapoarte', 'Reports')], ['pzu', X('Cât ar fi costat la PZU', 'What PZU would have cost')]].map(([k, l]) => `<button type="button" class="chip ${rpTab === k ? 'on' : ''}" data-rptab="${k}">${l}</button>`).join('')}</div>`;
     return head + (rpTab === 'pzu' ? await rpPzu() : await rpList());
   },
   after() {
@@ -39,12 +39,12 @@ async function rpList() {
   const items = d.reports.map((r) => `<div class="card"><b>${esc(r.title)}</b><pre class="notes" style="white-space:pre-wrap">${esc(r.text)}</pre><small class="mut">${esc(new Date(r.ts * 1000).toLocaleString(LOC()))}</small></div>`).join('');
   return `<h2>${X('Generează acum', 'Generate now')}</h2><div class="card cfg">
       ${sw('rp_send', false, X('Trimite și pe notificări/Telegram', 'Also send to notifications/Telegram'))}
-      <div class="links"><a href="#" data-rpgen="week">${X('Săptămâna trecută', 'Last week')}</a><a href="#" data-rpgen="month">${X('Luna trecută', 'Last month')}</a><a href="#" data-rpgen="year">${X('Anul acesta', 'This year')}</a></div>
+      <div class="links"><button type="button" data-rpgen="week">${X('Săptămâna trecută', 'Last week')}</button><button type="button" data-rpgen="month">${X('Luna trecută', 'Last month')}</button><button type="button" data-rpgen="year">${X('Anul acesta', 'This year')}</button></div>
       <div class="toast" aria-live="polite" id="rp_msg" style="display:none"></div></div>
     <h2>${X('Programare', 'Schedule')}</h2><div class="card cfg">
       ${sw('rp_weekly', c.weekly, X('Raport săptămânal (luni)', 'Weekly report (Monday)'))}${sw('rp_monthly', c.monthly, X('Raport lunar (pe 1)', 'Monthly report (on the 1st)'))}
       <label class="cf">${X('După ora', 'After hour')}<input id="rp_hour" type="number" min="0" max="23" value="${esc(c.hour)}"></label>
-      <div class="links"><a href="#" id="rp_save">${X('Salvează', 'Save')}</a></div></div>
+      <div class="links"><button type="button" id="rp_save">${X('Salvează', 'Save')}</button></div></div>
     <h2>${X('Rapoarte anterioare', 'Past reports')}</h2>${items || `<div class="empty">${X('Niciun raport încă. Primul vine luni dimineață sau îl generezi mai sus.', 'No reports yet. The first arrives on Monday morning or generate one above.')}</div>`}`;
 }
 
@@ -64,6 +64,6 @@ async function rpPzu() {
       <label class="cf">${X('TVA %', 'VAT %')}<input id="pz_vat" inputmode="decimal" value="${esc(c.vat)}"></label>
       <label class="cf">${X('Fereastra de noapte: de la ora', 'Night window: from hour')}<input id="pz_from" type="number" min="0" max="23" value="${esc(c.from_h)}"></label>
       <label class="cf">${X('până la ora', 'to hour')}<input id="pz_to" type="number" min="0" max="23" value="${esc(c.to_h)}"></label>
-      <div class="links"><a href="#" id="pz_save">${X('Salvează', 'Save')}</a></div><div class="toast" aria-live="polite" id="rp_msg" style="display:none"></div></div>
+      <div class="links"><button type="button" id="pz_save">${X('Salvează', 'Save')}</button></div><div class="toast" aria-live="polite" id="rp_msg" style="display:none"></div></div>
     ${d.sessions.length ? `<h2>${X('Pe sesiune', 'Per session')}</h2><table class="bktab"><tr><th>${X('Data', 'Date')}</th><th>kWh</th><th>${X('Fix', 'Fixed')}</th><th>PZU</th><th>${X('Ieftin', 'Cheap')}</th><th>${X('Preț mediu PZU', 'Avg PZU price')}</th></tr>${d.sessions.slice(0, 40).map((s) => `<tr><td>${esc(s.start.slice(0, 10))}</td><td>${nf(s.kwh, 1)}</td><td>${n2(s.fixed)}</td><td>${n2(s.pzu_total)}</td><td>${n2(s.optimal)}</td><td>${s.avg_pzu == null ? '—' : nf(s.avg_pzu, 3)}</td></tr>`).join('')}</table>` : ''}`;
 }

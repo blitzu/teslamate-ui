@@ -93,6 +93,12 @@ def intervals_from_events(rows, on_value, now):
     return out
 
 
+# --- dependente (tools/gen_needs.py) ---
+NEEDS = ('ALERTS', 'BG_TASKS', 'DBDown', 'LOCAL_TZ', 'OWN', 'has_cars', 'log', 'q', 'route',)
+PROVIDES = ('SLEEPGUARD',)
+# --- /dependente ---
+
+
 def init(S):
     def tzoff():
         try:

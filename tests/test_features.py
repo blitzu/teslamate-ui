@@ -151,6 +151,31 @@ class BackupTests(Isolated):
         left = [f for f in os.listdir(self.B.snapdir) if f.startswith('teslamate-')]
         self.assertEqual(len(left), BK.KEEP_SNAPSHOTS)
 
+    def test_manual_charge_costs_are_part_of_the_daily_backup(self):
+        d = tempfile.mkdtemp()
+        meta = os.path.join(d, 'charge_meta.json')
+        old_meta, old_dir = getattr(S, 'METAFILE', None), S.DATA_DIR
+        S.METAFILE = meta
+        try:
+            self.assertIsNone(self.B.snapshot_app_files())                                    # fara fisier (nicio modificare manuala): nimic de copiat
+            with open(meta, 'w') as f:
+                f.write('{"5": {"cost": 12.5}}')
+            self.sync()
+            self.B.snapshot()
+            copies = [f for f in os.listdir(self.B.snapdir) if f.startswith('charge_meta-')]
+            self.assertEqual(len(copies), 1)
+            self.assertEqual(open(os.path.join(self.B.snapdir, copies[0])).read(), '{"5": {"cost": 12.5}}')
+            for i in range(10):                                                              # copii vechi: se pastreaza doar ultimele 7
+                open(os.path.join(self.B.snapdir, 'charge_meta-2026010%d.json' % i), 'w').close()
+            self.B.snapshot_app_files()
+            self.assertEqual(len([f for f in os.listdir(self.B.snapdir) if f.startswith('charge_meta-')]), BK.KEEP_SNAPSHOTS)
+            st = self.B.status()
+            self.assertTrue(all(f.startswith('teslamate-') for f in st['snapshots']))         # lista de instantanee ramane doar cu bazele
+            self.assertEqual(len(st['app_copies']), BK.KEEP_SNAPSHOTS)
+        finally:
+            S.METAFILE = old_meta if old_meta is not None else S.METAFILE
+            S.DATA_DIR = old_dir
+
     def test_status_and_download_copy(self):
         self.sync()
         st = self.B.status()
@@ -2598,3 +2623,30 @@ class UsageStatsTests(Isolated):
         o = US.summarize([], 'days', 7, self.NOW)
         self.assertTrue(o['empty_window'])
         self.assertEqual(o['used_drives'], 0)
+
+    def test_parked_consumption_is_added_to_the_totals_and_the_cost(self):
+        from features import usage as US
+        o = US.summarize(self.rows(), 'days', 7, self.NOW, eff=0.15, costs={1: (3.0,), 2: (6.0,)})          # 30 km, 4,5 kWh, 9 lei
+        idle = dict(kwh=1.5, cost=3.0, hours=40.0, price=2.0, skipped_kwh=0.0,
+                    cats=[dict(key='climate', kwh=1.0, cost=2.0, hours=2.0, pct=67), dict(key='sleep', kwh=0.5, cost=1.0, hours=38.0, pct=33), dict(key='sentry', kwh=0.0, cost=0.0, hours=0.0, pct=0)])
+        US.add_idle(o, idle)
+        self.assertEqual((o['all_kwh'], o['all_wh_km'], o['idle_pct']), (6.0, 200, 25))               # 6 kWh / 30 km; 1,5 din 6 = 25 %
+        self.assertEqual((o['all_cost'], o['all_cost_100']), (12.0, 40.0))                           # 9 + 3 lei; 12 lei / 30 km
+        self.assertEqual([c['key'] for c in o['idle']['cats']], ['climate', 'sleep'])                # categoria fara energie nu apare
+        self.assertEqual((o['wh_km'], o['cost']), (150, 9.0))                                        # cifrele de condus raman neschimbate
+
+    def test_parked_consumption_without_prices_gives_energy_but_no_money(self):
+        from features import usage as US
+        o = US.summarize(self.rows(), 'days', 7, self.NOW, eff=0.15)                                 # nicio incarcare cu pret
+        US.add_idle(o, dict(kwh=3.0, cost=None, hours=10.0, price=None, cats=[dict(key='awake', kwh=3.0, cost=None, hours=10.0, pct=100)]))
+        self.assertEqual((o['all_kwh'], o['all_wh_km'], o['idle_pct']), (7.5, 250, 40))
+        self.assertNotIn('all_cost', o)
+        self.assertIsNone(o['idle']['cost'])
+
+    def test_no_idle_data_leaves_the_stats_untouched(self):
+        from features import usage as US
+        o = US.summarize(self.rows(), 'days', 7, self.NOW, eff=0.15)
+        before = dict(o)
+        US.add_idle(o, None)
+        self.assertEqual(o, before)
+        US.add_idle(dict(km=0), dict(kwh=1.0, cats=[]))                                              # fara kilometri nu se imparte la zero

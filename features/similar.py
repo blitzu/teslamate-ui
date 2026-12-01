@@ -108,6 +108,12 @@ def thin(pts, n=PATH_PTS):
     return out
 
 
+# --- dependente (tools/gen_needs.py) ---
+NEEDS = ('DBDown', 'TRIP_GAP', 'drives', 'has_cars', 'log', 'route', 'trip',)
+PROVIDES = ()
+# --- /dependente ---
+
+
 def init(S):
     def path(car, tid):
         k = (car, tid)

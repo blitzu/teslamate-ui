@@ -12,7 +12,7 @@ SETTINGS_EXT.push({
       <label class="cf">${X('Chat ID', 'Chat ID')}<input id="tg_chat" autocomplete="off" value="${esc(tg.chat || '')}" placeholder="123456789"></label>
       <h3 class="sub">${X('Ce trimit pe Telegram', 'What goes to Telegram')}</h3>
       ${Object.keys(L).map((x) => sw('tgk_' + x, !!k[x], L[x])).join('')}
-      <div class="links"><a href="#" id="tg_save">${X('Salvează', 'Save')}</a><a href="#" id="tg_test">${X('Trimite un mesaj de test', 'Send a test message')}</a></div>
+      <div class="links"><button type="button" id="tg_save">${X('Salvează', 'Save')}</button><button type="button" id="tg_test">${X('Trimite un mesaj de test', 'Send a test message')}</button></div>
       <div class="toast" aria-live="polite" id="tg_msg" style="display:none"></div></div>`;
   },
   after() {

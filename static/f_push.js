@@ -39,7 +39,7 @@ async function pushBody() {
       ${step(2, X('Derulează și alege <b>Adaugă pe ecranul principal</b>, apoi <b>Adaugă</b>.', 'Scroll and choose <b>Add to Home Screen</b>, then <b>Add</b>.'))}
       ${step(3, X('Deschide aplicația <b>de pe ecranul principal</b> (nu din Safari).', 'Open the app <b>from the Home Screen</b> (not from Safari).'))}
       ${step(4, X('Intră aici din nou (meniu → Notificări pe telefon) și apasă <b>Activează</b>.', 'Come back here (menu → Phone notifications) and tap <b>Enable</b>.'))}
-      <div class="links"><a href="#" id="pu_copy">${X('Copiază adresa aplicației', 'Copy the app address')}</a></div></div>`;
+      <div class="links"><button type="button" id="pu_copy">${X('Copiază adresa aplicației', 'Copy the app address')}</button></div></div>`;
   } else if (!PUSH_OK) {
     main = `<div class="card cfg"><b>${X('Acest browser nu suportă notificări push', 'This browser does not support push notifications')}</b><p class="note">${X('Încearcă Chrome, Edge, Firefox sau Safari actualizat. Pe iPhone, deschide aplicația de pe ecranul principal.', 'Try Chrome, Edge, Firefox or an up-to-date Safari. On iPhone, open the app from the Home Screen.')}</p></div>`;
   } else if (Notification.permission === 'denied') {
@@ -48,13 +48,13 @@ async function pushBody() {
   } else if (st.mine) {
     main = `<div class="card cfg"><b style="color:var(--mint)">✓ ${X('Notificările sunt active pe acest telefon', 'Notifications are on for this phone')}</b>
       <p class="note">${X('Primești alertele, reamintirile și rapoartele alese de administrator. Pe iPhone apar și pe ecranul blocat.', 'You get the alerts, reminders and reports the administrator chose. On iPhone they also show on the lock screen.')}</p>
-      <div class="links"><a href="#" id="pu_test">${X('Trimite o notificare de test', 'Send a test notification')}</a><a href="#" id="pu_off">${X('Dezactivează pe acest telefon', 'Turn off on this phone')}</a></div></div>`;
+      <div class="links"><button type="button" id="pu_test">${X('Trimite o notificare de test', 'Send a test notification')}</button><button type="button" id="pu_off">${X('Dezactivează pe acest telefon', 'Turn off on this phone')}</button></div></div>`;
   } else {
     main = `<div class="card cfg">${IOS ? `<b>${X('Pasul 2 din 2: activează', 'Step 2 of 2: turn on')}</b>` : `<b>${X('Activează notificările', 'Turn on notifications')}</b>`}
       <p class="note">${X('Apasă butonul, apoi <b>Permite</b> când telefonul întreabă. Îți trimitem imediat o notificare de test.', 'Tap the button, then <b>Allow</b> when the phone asks. A test notification arrives right away.')}</p>
       <button class="bigbtn" id="pu_on">${X('Activează notificările', 'Turn on notifications')}</button></div>`;
   }
-  const hint = pushLS('push_hint') === 'off' ? `<a href="#" id="pu_hint">${X('Arată din nou sugestia pe pagina Mașină', 'Show the hint on the Car page again')}</a>` : (st.mine ? '' : `<a href="#" id="pu_hint">${X('Nu mai arăta sugestia pe pagina Mașină', 'Stop showing the hint on the Car page')}</a>`);
+  const hint = pushLS('push_hint') === 'off' ? `<button type="button" class="lnk" id="pu_hint">${X('Arată din nou sugestia pe pagina Mașină', 'Show the hint on the Car page again')}</button>` : (st.mine ? '' : `<button type="button" class="lnk" id="pu_hint">${X('Nu mai arăta sugestia pe pagina Mașină', 'Stop showing the hint on the Car page')}</button>`);
   return `${main}<div class="toast" aria-live="polite" id="pu_msg" style="display:none"></div>
     <p class="note">${X('Dispozitive abonate în total: ', 'Subscribed devices in total: ')}${st.devices}. ${hint}</p>`;
 }
@@ -116,7 +116,7 @@ SETTINGS_EXT.push({
       <h3 class="sub">${X('Ce se trimite (pentru toate telefoanele)', 'What is sent (for all phones)')}</h3>
       ${Object.keys(L).map((x) => sw('puk_' + x, !!st.kinds[x], L[x])).join('')}
       <p class="note">${X('Dacă ai și webhook-ul Home Assistant activ, primești aceeași notificare de două ori: oprește tipurile dorite pe unul dintre canale.', 'If the Home Assistant webhook is also active you get the same notification twice: turn off the kinds you do not want on one of the channels.')}</p>
-      <div class="links"><a href="#" id="pu_kinds">${X('Salvează alegerile', 'Save choices')}</a></div>
+      <div class="links"><button type="button" id="pu_kinds">${X('Salvează alegerile', 'Save choices')}</button></div>
       <div class="toast" aria-live="polite" id="pk_msg" style="display:none"></div></div>`;
   },
   after() {

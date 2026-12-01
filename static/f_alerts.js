@@ -26,7 +26,7 @@ PAGES.alerts = {
       ${row('al_rw_on', X('Plouă (sau urmează) cu geam deschis', 'Rain (or coming) with a window open'), c.rain_window.on)}
       ${row('al_ch_on', X('Cabină fierbinte în Dog/Camp Mode (critică)', 'Hot cabin in Dog/Camp Mode (critical)'), R.ch.on, num('al_ch_temp', X('Peste (°C)', 'Above (°C)'), R.ch.temp))}
       ${row('al_au_on', X('Trează fără motiv (din paznicul de somn)', 'Awake for no reason (from the sleep guard)'), R.au.on, num('al_au_min', X('Peste (min/zi)', 'Over (min/day)'), R.au.minutes))}
-      <div class="links"><a href="#" id="al_save">${X('Salvează', 'Save')}</a><a href="#" id="al_test">${X('Trimite o alertă de test', 'Send a test alert')}</a></div>
+      <div class="links"><button type="button" id="al_save">${X('Salvează', 'Save')}</button><button type="button" id="al_test">${X('Trimite o alertă de test', 'Send a test alert')}</button></div>
       <div class="toast" aria-live="polite" id="al_msg" style="display:none"></div>
       <p class="note">${X('Ploaia se verifică la Open-Meteo (coordonate rotunjite la 0,1°) doar când un geam e deschis.', 'Rain is checked at Open-Meteo (coordinates rounded to 0.1°) only while a window is open.')}</p></div>
     <h2>${X('Alerte recente (30 de zile)', 'Recent alerts (30 days)')}</h2>

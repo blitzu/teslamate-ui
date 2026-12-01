@@ -3,11 +3,19 @@ de la Tesla (doar daca masina e treaza; nu o trezim niciodata)."""
 import datetime as dt
 import time
 
+from features.metrics import totals
+
 
 def wh_km(rows):
-    km = sum(r.get('distance') or 0 for r in rows if r.get('kwh') is not None)
-    kwh = sum(r['kwh'] for r in rows if r.get('kwh') is not None)
-    return round(kwh * 1000 / km) if km > 20 else None
+    """Consumul mediu pe cursele valide (regula comuna), numai daca sunt cel putin 20 km valizi (altfel e zgomot)."""
+    t = totals(rows)
+    return round(t['wh_km']) if t['km'] > 20 else None
+
+
+# --- dependente (tools/gen_needs.py) ---
+NEEDS = ('DBDown', 'LIVE', 'OWN', 'has_cars', 'log', 'q', 'route', 'vehicle_call', 'vin_for',)
+PROVIDES = ()
+# --- /dependente ---
 
 
 def init(S):

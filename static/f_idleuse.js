@@ -23,17 +23,10 @@ const iuHelp = (k) => ({
 
 /* bare suprapuse pe zile: items [{l, v: {cat: kWh}}] */
 function iuBars(days) {
-  const W = 340, H = 150, pb = 20, n = days.length;
-  const tot = (d) => IU_ORDER.reduce((s, k) => s + Math.max(0, d[k] || 0), 0), mx = Math.max(...days.map(tot), 0.1), bw = (W - 8) / n;
-  const bars = days.map((d, i) => {
-    let y = H - pb;
-    const segs = ['sleep', 'awake', 'sentry', 'heater', 'climate', 'both'].map((k) => { const v = Math.max(0, d[k] || 0), h = v / mx * (H - pb - 16); y -= h; return h > 0.4 ? `<rect x="${4 + i * bw + bw * .1}" y="${y.toFixed(1)}" width="${Math.max(1.5, bw * .8).toFixed(1)}" height="${h.toFixed(1)}" fill="${IU_COL[k]}"/>` : ''; }).join('');
-    return `<g><title>${esc(d.day)} · ${nf(tot(d), 2)} kWh</title>${segs}</g>`;
-  }).join('');
-  const every = Math.ceil(n / 8);
-  const labs = days.map((d, i) => (i % every === 0 ? `<text x="${4 + i * bw + bw / 2}" y="${H - 5}" text-anchor="middle">${esc(d.day.slice(8) + '.' + d.day.slice(5, 7))}</text>` : '')).join('');
-  return `<svg viewBox="0 0 ${W} ${H}">${bars}${labs}<text x="${W - 4}" y="10" text-anchor="end">max ${nf(mx, 1)} kWh</text></svg>
-    <div class="legend">${IU_ORDER.map((k) => `<span><i style="background:${IU_COL[k]}"></i>${iuName(k)}</span>`).join('')}</div>`;
+  const ORDER = ['sleep', 'awake', 'sentry', 'heater', 'climate', 'both'];                                // de jos in sus
+  const items = days.map((d) => ({ l: d.day.slice(8) + '.' + d.day.slice(5, 7), v: ORDER.map((k) => Math.max(0, d[k] || 0)), t: d.day + ' · ' + nf(IU_ORDER.reduce((s, k) => s + Math.max(0, d[k] || 0), 0), 2) + ' kWh' }));
+  return barChart(items, ORDER.map((k) => IU_COL[k]), { h: 150, floor: 0.1, dec: 1, unit: 'kWh', gap: .1, rx: 0, skip: .4, minH: .4, every: Math.ceil(items.length / 8) })
+    + `<div class="legend">${IU_ORDER.map((k) => `<span><i style="background:${IU_COL[k]}"></i>${iuName(k)}</span>`).join('')}</div>`;
 }
 
 PAGES.idleuse = {
@@ -42,7 +35,7 @@ PAGES.idleuse = {
     if (!LFS.idleuse) lfSet('idleuse', { p: 30 });
     LF_TAGS = [];                                                  // filtrul pe tag nu are sens aici
     const bar = lfBar('idleuse', { noPage: true });
-    const head = `<a class="back" href="#/parked">‹ ${X('Staționări', 'Parked')}</a><div class="top"><h1>${X('Consum în staționare', 'Idle energy use')}</h1><small>${X('Cât costă climatizarea, Sentry și restul funcțiilor care consumă energie cât mașina nu conduce și nu se încarcă.', 'What climate, Sentry and the other functions cost while the car is not driving or charging.')}</small></div>${bar}`;
+    const head = `<div class="top"><h1>${X('Consum în staționare', 'Idle energy use')}</h1><small>${X('Cât costă climatizarea, Sentry și restul funcțiilor care consumă energie cât mașina nu conduce și nu se încarcă.', 'What climate, Sentry and the other functions cost while the car is not driving or charging.')}</small></div>${bar}`;
     let d; try { d = await api('/api/idleuse?car=' + car + lfQuery('idleuse')); } catch (e) { return head + `<div class="empty">${X('Nu pot încărca datele.', 'Cannot load the data.')}</div>`; }
     if (d.empty) return head + `<div class="empty">${X('Pagina cere o mașină reală în TeslaMate (nu merge în demo).', 'This page needs a real car in TeslaMate (not available in the demo).')}</div>`;
     if (!d.kwh && !d.hours) return head + `<div class="empty">${X('Nicio staționare cu date în perioada aleasă.', 'No parked time with data in the chosen period.')}</div>`;

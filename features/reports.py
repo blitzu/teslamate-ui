@@ -5,6 +5,8 @@ import json
 import re
 import time
 
+from features.metrics import is_valid, totals
+
 MONTHS = ['ianuarie', 'februarie', 'martie', 'aprilie', 'mai', 'iunie', 'iulie', 'august', 'septembrie', 'octombrie', 'noiembrie', 'decembrie']
 DEFAULT = dict(weekly=True, monthly=True, hour=8)
 
@@ -20,6 +22,13 @@ def delta_txt(a, b):
 
 def fmt(x, d=1):
     return ('%.*f' % (d, x)).replace('.', ',')
+
+
+# --- dependente (tools/gen_needs.py) ---
+NEEDS = ('BG_TASKS', 'CURRENCY', 'DBDown', 'DRIVECOST', 'DRIVE_SQL', 'KIND_ROUTE', 'LOCAL_TZ', 'OWN', 'cget', 'charges', 'has_cars', 'ice_calc',
+    'log', 'notify', 'q', 'route', 'sleep_report',)
+PROVIDES = ('REPORTS',)
+# --- /dependente ---
 
 
 def init(S):
@@ -42,17 +51,7 @@ def init(S):
         return dt.datetime.fromisoformat(iso).replace(tzinfo=dt.timezone.utc).astimezone(tz()).strftime('%Y-%m-%d')
 
     def charges_in(car, a, b):
-        rows = [r for r in S._charges_rows(car, 5000, 0, None, dt.datetime.fromisoformat(str(a)), dt.datetime.fromisoformat(str(b))) if a <= r['start_date'] < b]
-        if S.ha_ok() and S.HA['grid']:
-            budget = 15
-            for r in rows:
-                try:
-                    val, fetched = S.real_cost(r, budget > 0)
-                    budget -= 1 if fetched else 0
-                    r['cost_real'] = val
-                except Exception:  # noqa
-                    budget = 0
-        return S.decorate(rows)
+        return [r for r in S.charges(car, 5000, 0, None, dt.datetime.fromisoformat(str(a)), dt.datetime.fromisoformat(str(b)), None, budget=15) if a <= r['start_date'] < b]
 
     def core(car, start, end):
         a, b = to_utc(start), to_utc(end)
@@ -82,10 +81,11 @@ def init(S):
         ev_total = S.DRIVECOST.total(car, [d['id'] for d in drives]) if S.DRIVECOST and drives else None
         ice = S.ice_calc([dict(day=k, km=v) for k, v in sorted(by_day.items())], kwh_d, cost, kwh_c, ev_total=ev_total) if by_day else dict(enabled=False)
         longest = max(drives, key=lambda d: d['distance'] or 0) if drives else None
-        eff = [d for d in drives if d['kwh'] and d['kwh'] > 0 and (d['distance'] or 0) >= 10]
+        mt = totals(drives)                                                     # Wh/km: doar cursele valide (regula comuna, features/metrics.py)
+        eff = [d for d in drives if is_valid(d.get('distance'), d.get('kwh')) and d['distance'] >= 10]
         best = min(eff, key=lambda d: d['kwh'] / d['distance']) if eff else None
         pw = S.q('select max(ch.charger_power) p from charges ch join charging_processes cp on cp.id = ch.charging_process_id where cp.car_id=%s and cp.start_date >= %s and cp.start_date < %s', (car, a, b))
-        return dict(start=start.isoformat(), end=(end - dt.timedelta(days=1)).isoformat(), drives=len(drives), km=round(km, 1), kwh=round(kwh_d, 1), wh_km=round(kwh_d * 1000 / km_e) if km_e > 20 else None,
+        return dict(start=start.isoformat(), end=(end - dt.timedelta(days=1)).isoformat(), drives=len(drives), km=round(km, 1), kwh=round(kwh_d, 1), wh_km=round(mt['wh_km']) if mt['km'] > 20 else None,
                     drive_min=round(sum(d['duration_min'] or 0 for d in drives)), speed_max=max([d['speed_max'] or 0 for d in drives] or [0]),
                     longest=dict(km=round(longest['distance'], 1), a=longest['start_name'], b=longest['end_name']) if longest else None,
                     best=dict(wh_km=round(best['kwh'] * 1000 / best['distance']), km=round(best['distance'], 1)) if best else None,

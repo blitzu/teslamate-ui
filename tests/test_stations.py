@@ -96,6 +96,8 @@ class LinkTests(unittest.TestCase):
                                   meta_update=lambda cid, body: calls.append((cid, body)), decorate=lambda r: r,
                                   _charges_rows=lambda car, lim, off: [dict(id=1, start_date='2026-10-01T10:00:00', lat=LAT, lon=LON, dc=True, power_max=120, charge_energy_added=18.0),
                                                                        dict(id=2, start_date='2026-10-02T10:00:00', lat=None, lon=None, dc=False, power_max=7, charge_energy_added=5.0)],
+                                  charges=lambda car, lim, off, *a, **k: [dict(id=1, start_date='2026-10-01T10:00:00', lat=LAT, lon=LON, dc=True, power_max=120, charge_energy_added=18.0),
+                                                                          dict(id=2, start_date='2026-10-02T10:00:00', lat=None, lon=None, dc=False, power_max=7, charge_energy_added=5.0)],
                                   STATION_SOURCE=types.SimpleNamespace(name='Src', find=lambda lat, lon, radius, **kw: found(radius, kw)))
         S.route = lambda m, p, **k: (lambda fn: S.routes.__setitem__(p, fn) or fn)
         T.init(S)
@@ -141,6 +143,7 @@ class BackfillTests(unittest.TestCase):
                                   OWN=types.SimpleNamespace(kv_get=lambda k, d=None: kv.get(k, d), kv_set=lambda k, v: kv.__setitem__(k, v)),
                                   q=lambda sql, *a: [dict(id=1), dict(id=2)], meta_load=lambda: {}, meta_update=lambda cid, body: calls.append(('meta', cid)),
                                   _charges_rows=lambda car, lim, off: [dict(id=car * 10, start_date='2026-10-01T10:00:00', lat=LAT, lon=LON, dc=True, power_max=120, charge_energy_added=18.0)],
+                                  charges=lambda car, lim, off, *a, **k: [dict(id=car * 10, start_date='2026-10-01T10:00:00', lat=LAT, lon=LON, dc=True, power_max=120, charge_energy_added=18.0)],
                                   STATION_SOURCE=types.SimpleNamespace(name='Src', ready=lambda: ready,
                                                                        find=lambda lat, lon, radius, **kw: [dict(name='Metro', provider='ElDrive', tariffs=[], matched=-1, dist=5)] if linked else None))
         return S, kv, calls

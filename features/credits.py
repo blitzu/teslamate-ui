@@ -217,6 +217,13 @@ def tally(data):
     return {k: dict(n=u['n'], kwh=round(u['kwh'], 1), kwh_exact=u['kwh'], used=round(u['used'], 1), real=round(u['real'], 2), saved=round(u['list'] - u['real'], 2) if u['list'] else None, typed=u['typed']) for k, u in use.items()}
 
 
+# --- dependente (tools/gen_needs.py) ---
+NEEDS = ('CREDITS', 'DBDown', 'DEMO', 'OWN', 'TESLA', 'charges', 'decorate', 'has_cars', 'invalidate_cost_caches', 'log', 'meta_load',
+    'provider_list', 'q', 'route',)
+PROVIDES = ('CREDITS',)
+# --- /dependente ---
+
+
 def init(S):
     S.OWN.migrate('credits', ['create table credit_packs (id integer primary key, provider text not null, kind text not null, paid real not null, amount real not null, since text, note text, ts real)',
                               'alter table credit_packs add column fee real not null default 0', 'alter table credit_packs add column fee_in_credit integer not null default 1',
@@ -260,7 +267,7 @@ def init(S):
             """Toate incarcarile (toate masinile), decorate fara credit; inlocuibila in teste."""
             out = []
             for c in S.q('select id from cars order by id'):
-                out += S.decorate(S._charges_rows(c['id'], 5000, 0))
+                out += S.charges(c['id'], 5000, 0, budget=0)
             return out
 
         def adjust(self, r, e):
@@ -281,9 +288,16 @@ def init(S):
 
     S.CREDITS = Credits()
 
+    def recompute():
+        """Un pachet nou / modificat / sters (mai ales cu data primirii in trecut) schimba costul incarcarilor de la acea data incolo: golim tot ce tine costuri derivate
+        (pachetele si vouchere din memorie, costul curselor FIFO, lista de furnizori), ca urmatoarea cerere sa le refaca de la zero pe toate."""
+        cache['t'] = led['t'] = 0
+        if hasattr(S, 'invalidate_cost_caches'):
+            S.invalidate_cost_caches()
+
     def usage(car, demo):
         """Cat s-a folosit din fiecare pachet (din incarcarile care i se potrivesc) si cat a ramas din credit."""
-        return tally(S.decorate([dict(c) for c in S.DEMO['charges']] if demo else S._charges_rows(car, 5000, 0)))
+        return tally(S.decorate([dict(c) for c in S.DEMO['charges']]) if demo else S.charges(car, 5000, 0, budget=0))
 
     @S.route('GET', '/api/credits')
     def listing(h, a):
@@ -291,7 +305,7 @@ def init(S):
         if hc is None:
             raise S.DBDown()
         car = int(a.get('car', 1))
-        packs = S.OWN.rows('select id, provider, kind, paid, amount, since, note, fee, fee_in_credit, km_kwh, expires, source from credit_packs order by provider collate nocase, since, id')
+        packs = S.OWN.rows('select id, provider, kind, paid, amount, since, note, fee, fee_in_credit, km_kwh, expires, source from credit_packs order by since, id')               # cronologic dupa data primirii (fara data = primele)
         use = usage(car, hc is False) if packs else {}
         per_v = S.CREDITS.ledger()[1] if any(p['kind'] == 'voucher' for p in packs) else {}
         tesla = getattr(S, 'TESLA', None)
@@ -326,14 +340,14 @@ def init(S):
             S.OWN.run('insert into credit_packs(provider, kind, paid, amount, since, note, fee, fee_in_credit, km_kwh, expires, source, ts) values(?,?,?,?,?,?,?,?,?,?,?,?)',
                       (p['provider'], p['kind'], p['paid'], p['amount'], p['since'], p['note'], p['fee'], p['fee_in_credit'], p['km_kwh'], p['expires'], p['source'], time.time()))
             pid = S.OWN.one('select max(id) m from credit_packs')['m']
-        cache['t'] = led['t'] = 0
+        recompute()
         if left:                                                             # "mai am X km" din aplicatia furnizorului => km de credit pe kWh
             kwh = (tally(Credits.source()).get(pid) or {}).get('kwh_exact', 0.0)
             k = calibrate(kwh, p['amount'], left)
             S.OWN.run('update credit_packs set km_kwh=?, ts=? where id=?', (k, time.time(), pid))
-            cache['t'] = led['t'] = 0
+            recompute()
 
     @S.route('POST', '/api/credits/delete', pin=True, role='user')
     def delete(h, b):
         S.OWN.run('delete from credit_packs where id=?', (int(b.get('id', 0)),))
-        cache['t'] = led['t'] = 0
+        recompute()

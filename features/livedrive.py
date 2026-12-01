@@ -71,6 +71,12 @@ def build(lv, drv, pts, now, eff, price):
     return out
 
 
+# --- dependente (tools/gen_needs.py) ---
+NEEDS = ('DBDown', 'DRIVECOST', 'LIVE', 'drive_points', 'drives', 'has_cars', 'log', 'q', 'route',)
+PROVIDES = ()
+# --- /dependente ---
+
+
 def init(S):
     def price_now(car):
         """Pretul estimat al kWh din ultima cursa terminata (aceeasi regula ca la costul curselor); tinut 10 minute ca sa nu recalculam la fiecare sondaj."""

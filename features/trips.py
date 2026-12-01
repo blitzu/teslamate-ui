@@ -3,6 +3,8 @@ Aceeasi pauza (setare) e folosita si de reluarea 3D a traseului, ca lista si rel
 import datetime as dt
 import time
 
+from features.metrics import totals
+
 
 def parse(s):
     return dt.datetime.fromisoformat(s) if s else None
@@ -45,19 +47,26 @@ def group(drives, charges, gap):
         ch = [c for c in charges if c.get('end_date') and a <= parse(c['start_date']) <= b]
         km = sum(d.get('distance') or 0 for d in g)
         kwh = sum(d.get('kwh') or 0 for d in g)
+        mt = totals(g)                                                  # Wh/km doar din cursele valide (regula comuna)
         stops = []
         for x, y in zip(g, g[1:]):
             n = y.get('start_name')
             if n and n != '—' and n not in stops:
                 stops.append(n)
         out.append(dict(**cost_of(g), id=g[0]['id'], start=g[0]['start_date'], end=g[-1]['end_date'], n_drives=len(g), km=round(km, 1), drive_min=round(sum(d.get('duration_min') or 0 for d in g)),
-                        total_min=round((b - a).total_seconds() / 60), kwh=round(kwh, 1), wh_km=round(kwh * 1000 / km) if km > 0 and kwh else None,
+                        total_min=round((b - a).total_seconds() / 60), kwh=round(kwh, 1), wh_km=round(mt['wh_km']) if mt['wh_km'] is not None else None,
                         start_name=g[0].get('start_name'), end_name=g[-1].get('end_name'), stops=stops[:6], speed_max=max((d.get('speed_max') or 0 for d in g), default=0),
                         a_lat=g[0].get('start_lat'), a_lon=g[0].get('start_lon'), b_lat=g[-1].get('end_lat'), b_lon=g[-1].get('end_lon'), temp=_avg([d.get('outside_temp_avg') for d in g]),
                         n_charges=len(ch), charge_kwh=round(sum(c.get('charge_energy_added') or 0 for c in ch), 1),
                         charge_cost=round(sum((c.get('cost_eff') if c.get('cost_eff') is not None else c.get('cost')) or 0 for c in ch), 2), drive_ids=[d['id'] for d in g]))
     out.sort(key=lambda t: t['start'], reverse=True)
     return out
+
+
+# --- dependente (tools/gen_needs.py) ---
+NEEDS = ('DBDown', 'DEMO', 'DRIVECOST', 'OWN', 'TRIP_GAP', 'charges', 'decorate', 'demo_trip', 'drives', 'has_cars', 'route', 'trip',)
+PROVIDES = ('TRIP_GAP',)
+# --- /dependente ---
 
 
 def init(S):

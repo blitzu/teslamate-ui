@@ -1,0 +1,1027 @@
+{
+"GET /api/activity": {
+"admin": "503",
+"family": "503",
+"user": "503",
+"viewer": "role"
+},
+"GET /api/alerts/config": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/alerts/log": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/backup/status": {
+"admin": "ok",
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"GET /api/battery": {
+"admin": "503",
+"family": "503",
+"user": "503",
+"viewer": "role"
+},
+"GET /api/caps": {
+"admin": "503",
+"family": "503",
+"user": "503",
+"viewer": "role"
+},
+"GET /api/changelog": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "ok"
+},
+"GET /api/charge/": {
+"admin": "503",
+"family": "503",
+"user": "503",
+"viewer": "role"
+},
+"GET /api/charge/1": {
+"admin": "503",
+"family": "503",
+"user": "503",
+"viewer": "role"
+},
+"GET /api/charge_row/": {
+"admin": "503",
+"family": "503",
+"user": "503",
+"viewer": "role"
+},
+"GET /api/charge_solar/": {
+"admin": "503",
+"family": "503",
+"user": "503",
+"viewer": "role"
+},
+"GET /api/charges": {
+"admin": "503",
+"family": "503",
+"user": "503",
+"viewer": "role"
+},
+"GET /api/chstats": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/cmdlog": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/config": {
+"family": "ok",
+"user": "ok",
+"viewer": "ok"
+},
+"GET /api/config/ha_entities": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/costs": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/credits": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/drive/": {
+"admin": "503",
+"family": "503",
+"user": "503",
+"viewer": "role"
+},
+"GET /api/drive/1": {
+"admin": "503",
+"family": "503",
+"user": "503",
+"viewer": "role"
+},
+"GET /api/drive_row/": {
+"admin": "503",
+"family": "503",
+"user": "503",
+"viewer": "role"
+},
+"GET /api/drives": {
+"admin": "503",
+"family": "503",
+"user": "503",
+"viewer": "role"
+},
+"GET /api/energysrc": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/events": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/fleet/login": {
+"admin": "400",
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"GET /api/fleet/status": {
+"admin": "200",
+"family": "200",
+"user": "200",
+"viewer": "200"
+},
+"GET /api/fuel": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/handoff": {
+"admin": "ok",
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"GET /api/health": {
+"viewer": "503"
+},
+"GET /api/health_battery": {
+"admin": "503",
+"family": "503",
+"user": "503",
+"viewer": "role"
+},
+"GET /api/idleuse": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/import/tessie/status": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/inet/status": {
+"admin": "ok",
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"GET /api/journey": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/livedrive": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/notify": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/overview": {
+"admin": "503",
+"family": "503",
+"user": "503",
+"viewer": "role"
+},
+"GET /api/places": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/profiler": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/profiler/diag": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/profiler/export.csv": {
+"viewer": "role"
+},
+"GET /api/profiler/stream": {
+"viewer": "role"
+},
+"GET /api/push/status": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/pzu": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/reports": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/rules": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/service": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/share": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/sleep": {
+"admin": "503",
+"family": "503",
+"user": "503",
+"viewer": "role"
+},
+"GET /api/sleepguard": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/software": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/state": {
+"viewer": "200"
+},
+"GET /api/station": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/stream": {
+"viewer": "ok(stream)"
+},
+"GET /api/tags": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/telegram/status": {
+"admin": "ok",
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"GET /api/tessie/alerts": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/tessie/drive": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/tessie/health": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/tessie/idles": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/tessie/summary": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/tires": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/tires/pressure": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/trip/": {
+"admin": "503",
+"family": "503",
+"user": "503",
+"viewer": "role"
+},
+"GET /api/trips": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/trips/detail": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/trips/similar": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/usage": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"GET /api/vdata": {
+"admin": "503",
+"family": "503",
+"user": "503",
+"viewer": "role"
+},
+"GET /api/version": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "ok"
+},
+"GET /api/zones": {
+"admin": "ok",
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/alerts/config": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/alerts/config +pin": {
+"admin": "ok",
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/alerts/test": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/alerts/test +pin": {
+"admin": "ok",
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/backup/download": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/backup/download +pin": {
+"admin": "ok",
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/backup/sync": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/backup/sync +pin": {
+"admin": "ok",
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/charge/meta": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/charge/meta +pin": {
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/cmd/lock": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/cmd/lock +pin": {
+"user": "role",
+"viewer": "role"
+},
+"POST /api/cmd/nu_exista": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/cmd/nu_exista +pin": {
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/cmd/trunk": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/cmd/trunk +pin": {
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/cmd/wake": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/cmd/wake +pin": {
+"user": "role",
+"viewer": "role"
+},
+"POST /api/cmd/x": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/cmd/x +pin": {
+"admin": "ok",
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/config": {
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/config +pin": {
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/config/test": {
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/config/test +pin": {
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/credits/delete": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/credits/delete +pin": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"POST /api/credits/save": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/credits/save +pin": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"POST /api/credits/tesla-sync": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/credits/tesla-sync +pin": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"POST /api/fleet/register": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/fleet/register +pin": {
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/fuel/refresh": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/fuel/refresh +pin": {
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/handoff/end": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/handoff/end +pin": {
+"admin": "ok",
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/handoff/start": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/handoff/start +pin": {
+"admin": "ok",
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/import/tessie": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/import/tessie +pin": {
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/inet/ip": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/inet/ip +pin": {
+"admin": "ok",
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/inet/issue": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/inet/issue +pin": {
+"admin": "ok",
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/logout_all": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/logout_all +pin": {
+"admin": "ok",
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/notify/settings": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"POST /api/notify/settings +pin": {
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"POST /api/notify/test": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"POST /api/notify/test +pin": {
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"POST /api/places/delete": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/places/delete +pin": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"POST /api/places/save": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/places/save +pin": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"POST /api/profiler/start": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/profiler/start +pin": {
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/profiler/stop": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/profiler/stop +pin": {
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/push/kinds": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/push/kinds +pin": {
+"admin": "ok",
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/push/subscribe": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"POST /api/push/subscribe +pin": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"POST /api/push/test": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"POST /api/push/test +pin": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"POST /api/push/unsubscribe": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"POST /api/push/unsubscribe +pin": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"POST /api/pzu/config": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/pzu/config +pin": {
+"admin": "ok",
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/reports/config": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/reports/config +pin": {
+"admin": "ok",
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/reports/generate": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/reports/generate +pin": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"POST /api/rules": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/rules +pin": {
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/service/done": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/service/done +pin": {
+"admin": "ok",
+"family": "ok",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/service/item": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/service/item +pin": {
+"admin": "ok",
+"family": "ok",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/service/log": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/service/log +pin": {
+"admin": "ok",
+"family": "ok",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/share/create": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/share/create +pin": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"POST /api/share/revoke": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/share/revoke +pin": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"POST /api/stations/autolink": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/stations/autolink +pin": {
+"admin": "ok",
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/tags/set": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/tags/set +pin": {
+"admin": "ok",
+"family": "ok",
+"user": "ok",
+"viewer": "role"
+},
+"POST /api/telegram/kinds": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/telegram/kinds +pin": {
+"admin": "ok",
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/telegram/test": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/telegram/test +pin": {
+"admin": "ok",
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/tires/check": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/tires/check +pin": {
+"admin": "ok",
+"family": "ok",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/tires/set": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/tires/set +pin": {
+"admin": "ok",
+"family": "ok",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/trips/gap": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/trips/gap +pin": {
+"admin": "ok",
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/update/apply": {
+"admin": "ok",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/update/apply +pin": {
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/update/check": {
+"admin": "ok",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/update/check +pin": {
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/zones/delete": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/zones/delete +pin": {
+"admin": "ok",
+"family": "role",
+"user": "role",
+"viewer": "role"
+},
+"POST /api/zones/rule": {
+"admin": "pin",
+"family": "pin",
+"user": "pin",
+"viewer": "role"
+},
+"POST /api/zones/rule +pin": {
+"admin": "ok",
+"family": "role",
+"user": "role",
+"viewer": "role"
+}
+}

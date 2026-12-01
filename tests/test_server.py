@@ -97,6 +97,55 @@ class Pure(Isolated):
         S.rules_check(1, 'geofence', None, 'Acasa', False)                        # prima valoare dupa repornire
         self.assertEqual(calls, [])
 
+    def test_changing_a_charge_cost_clears_the_cost_caches(self):
+        class Fake:
+            cache = {(1, False): (0, {7: (1.0, 0.5, False)})}
+        old = S.DRIVECOST
+        S.DRIVECOST = Fake
+        S.PROV_CACHE[(1, False)] = (S.time.time(), ['Acasă'])
+        try:
+            S.meta_update(5, {'cost': '12,50'})
+        finally:
+            S.DRIVECOST = old
+        self.assertEqual(S.PROV_CACHE, {})                                           # lista de furnizori se reface la urmatoarea cerere
+        self.assertEqual(Fake.cache, {})                                             # costul curselor (FIFO) se recalculeaza cu noul cost
+
+    def test_one_cost_chain_with_a_budget_of_home_assistant_reads(self):
+        rows = [dict(id=i, cost=1.0) for i in range(1, 6)]
+        calls, old = [], (S._charges_rows, S.real_cost, S.decorate, dict(S.HA))
+        S._charges_rows = lambda *a, **k: [dict(r) for r in rows]
+        S.decorate = lambda rs: rs
+        S.HA['grid'] = 'sensor.grid'
+
+        def fake_real_cost(row, allow_fetch=True):
+            calls.append((row['id'], allow_fetch))
+            return (9.0 + row['id'], allow_fetch) if row['id'] % 2 else (None, False)         # impare: cost real (nou daca s-a putut citi); pare: nu se aplica
+        S.real_cost = fake_real_cost
+        try:
+            out = S.charges(1, 10, 0, budget=2)
+            self.assertEqual([c['cost_real'] for c in out], [10.0, None, 12.0, None, 14.0])
+            self.assertEqual([c[1] for c in calls], [True, True, True, False, False])           # dupa 2 citiri noi (randurile 1 si 3) bugetul e epuizat: restul doar din cache
+            calls.clear()
+            S.charges(1, 10, 0, budget=0)
+            self.assertTrue(all(allow is False for _id, allow in calls) and len(calls) == 5)    # buget 0: nicio interogare noua, dar costul din cache se aplica tot
+            S.HA['grid'] = ''
+            calls.clear()
+            out = S.charges(1, 10, 0)
+            self.assertEqual((calls, 'cost_real' in out[0]), ([], False))                       # Home Assistant neconfigurat: lantul ramane pe TeslaMate, fara apeluri
+        finally:
+            S._charges_rows, S.real_cost, S.decorate = old[0], old[1], old[2]
+            S.HA.clear()
+            S.HA.update(old[3])
+
+    def test_viewer_reads_only_the_live_state(self):
+        # un viewer (email necunoscut din Access) vede starea live si informatiile aplicatiei; istoricul, incarcarile, regulile, profilerul cer rolul "user"
+        for p in ('/api/state', '/api/stream', '/api/health', '/api/version', '/api/changelog', '/api/config', '/api/fleet/status'):
+            self.assertTrue(S.viewer_may_get(p), p)
+        for p in ('/api/drives', '/api/charges', '/api/overview', '/api/battery', '/api/sleep', '/api/activity', '/api/health_battery', '/api/vdata', '/api/caps', '/api/fuel',
+                  '/api/rules', '/api/notify', '/api/profiler', '/api/profiler/stream', '/api/profiler/export.csv', '/api/drive/1', '/api/trip/1', '/api/charge/1', '/api/charge_row/1',
+                  '/api/drive_row/1', '/api/charge_solar/1', '/api/import/tessie/status', '/api/config/ha_entities', '/api/fleet/login', '/api/usage', '/api/idleuse'):
+            self.assertFalse(S.viewer_may_get(p), p)
+
     def test_roles_and_sessions(self):
         S.CFG.update(roles='Wife@Example.com:Family, guest@x.ro:EDITOR')
         S.apply_config()
@@ -309,6 +358,25 @@ class HttpOpen(Isolated):
         st, d, _ = req('GET', '/api/version')
         self.assertEqual(st, 200)
         self.assertIn('version', json.loads(d))
+
+    def test_static_files_are_compressed_validated_and_cached_by_build(self):
+        import gzip, re
+        st, plain, h0 = req('GET', '/app.js')
+        self.assertEqual(st, 200)
+        self.assertNotIn('Content-Encoding', h0)                                                      # fara Accept-Encoding: neschimbat
+        st, z, h = req('GET', '/app.js', headers={'Accept-Encoding': 'gzip, br'})
+        self.assertEqual((st, h.get('Content-Encoding'), h.get('Vary')), (200, 'gzip', 'Accept-Encoding'))
+        self.assertEqual(gzip.decompress(z), plain)                                                   # acelasi continut
+        self.assertLess(len(z), len(plain) / 2)
+        self.assertNotEqual(h['ETag'], h0['ETag'])                                                    # varianta comprimata are alt ETag
+        st, body, h2 = req('GET', '/app.js', headers={'Accept-Encoding': 'gzip', 'If-None-Match': h['ETag']})
+        self.assertEqual((st, body), (304, b''))                                                      # copia din browser e buna
+        self.assertEqual(req('GET', '/app.js', headers={'If-None-Match': h['ETag']})[0], 200)         # ETag-ul comprimat nu valideaza varianta necomprimata
+        st, page, hp = req('GET', '/', headers={'Accept-Encoding': 'gzip'})
+        self.assertEqual(hp['Cache-Control'], 'no-store')                                             # pagina principala ramane mereu proaspata
+        v = re.search(rb'app\.js\?v=(\w+)', gzip.decompress(page)).group(1).decode()
+        self.assertEqual(req('GET', '/app.js?v=' + v)[2]['Cache-Control'], 'public, max-age=31536000, immutable')
+        self.assertEqual(req('GET', '/app.js?v=vechi')[2]['Cache-Control'], 'no-cache')              # amprenta veche: se revalideaza
 
     def test_security_headers(self):
         st, _, h = req('GET', '/')

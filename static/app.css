@@ -1,4 +1,10 @@
-:root{--bg:#0b0d10;--card:#14181d;--card2:#1a1f26;--line:#ffffff12;--tx:#eceff3;--mut:#8f99a4;--mint:#6fd6b8;--gold:#d9ba80;--red:#ef7a7a;--blue:#7aa8ff;--r:22px}
+/* Sistemul de design: TOATE culorile, razele si dimensiunile comune stau aici; componentele noi folosesc doar aceste variabile.
+   Culori: suprafete (--bg, --card, --card2, --surface-lo/hi pentru fundaluri translucide), text (--tx, --mut), accent (--mint, --gold, --red, --blue), grafice (--c-*).
+   Dimensiuni: --r (raza cardurilor), --tabbar-h / --subnav-h (navigarea), --target (tinta de atingere, 44px pe ecrane tactile). */
+:root{--bg:#0b0d10;--card:#14181d;--card2:#1a1f26;--line:#ffffff12;--tx:#eceff3;--mut:#8f99a4;--mint:#6fd6b8;--gold:#d9ba80;--red:#ef7a7a;--blue:#7aa8ff;--r:22px;
+  --surface-lo:#ffffff08;--surface-hi:#ffffff14;--focus:var(--mint);--target:32px;
+  --c-home:var(--mint);--c-other:#8fd3ff;--c-drive:#8fd3ff;--c-parked:#ffb15c;--c-rest:var(--mut)}
+@media(pointer:coarse){:root{--target:44px}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--tx);font-family:Inter,"SF Pro Display",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
 #app{max-width:560px;margin:0 auto;min-height:100vh;padding:0 max(14px, env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left))}
@@ -51,7 +57,7 @@ h2{margin:22px 4px 10px;font-size:13px;letter-spacing:.1em;text-transform:upperc
 .chart{margin-top:6px}.chart svg{width:100%;height:auto;display:block;overflow:visible}
 .chart text{fill:#7c8791;font-size:10px;font-weight:700}
 .legend{display:flex;gap:14px;font-size:12px;color:var(--mut);margin-top:6px}.legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}
-.links{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.links a{flex:1 1 120px;text-align:center;padding:12px;border-radius:16px;background:var(--card);border:1px solid var(--line);color:var(--gold);font-weight:800;font-size:13px;text-decoration:none}
+.links{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.links a,.links button{flex:1 1 120px;font-family:inherit;cursor:pointer;text-align:center;padding:12px;border-radius:16px;background:var(--card);border:1px solid var(--line);color:var(--gold);font-weight:800;font-size:13px;text-decoration:none}
 .note{margin:14px 4px;font-size:12px;line-height:1.55;color:#8b96a1}
 .empty{padding:50px 10px;text-align:center;color:var(--mut)}
 @media(min-width:900px){.twocol{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}}
@@ -155,7 +161,7 @@ h2{margin:22px 4px 10px;font-size:13px;letter-spacing:.1em;text-transform:upperc
 .rp-card p{margin:0;color:#aab3bd;font-size:13.5px}
 .rp-load{display:block;margin-top:14px;color:#8f99a4;font-size:12.5px}
 .rp-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:12px 8px;margin:16px 0 4px}.rp-sum b{display:block;font-size:22px;letter-spacing:-.5px}.rp-sum small{color:#8f99a4;letter-spacing:.04em;text-transform:none;font-size:11px}
-.rp-card .links a{color:#06231b;background:#6fd6b8;border:0}
+.rp-card .links a,.rp-card .links button{color:#06231b;background:#6fd6b8;border:0}
 .rp-pin{display:flex;align-items:center;gap:6px;transform:translateY(-4px);pointer-events:none}
 .rp-pin i{font-style:normal;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#0b0d10;color:#fff;font-size:15px;border:2px solid #fff;box-shadow:0 2px 8px #0008;flex:none}
 .rp-pin span{background:#0b0d10e6;color:#fff;font-size:12px;font-weight:800;padding:5px 9px;border-radius:10px;white-space:nowrap;box-shadow:0 2px 8px #0006}
@@ -328,7 +334,7 @@ h3.sub{margin:14px 2px 6px;font-size:12px;letter-spacing:.06em;text-transform:up
 @media (max-width:900px){input,select,textarea{font-size:16px!important}}
 .seg button,.pchip{min-height:44px}
 .back{display:inline-block;padding:10px 6px}
-.links a{display:inline-flex;align-items:center;min-height:40px}
+.links a,.links button{display:inline-flex;justify-content:center;align-items:center;min-height:40px}
 :focus-visible{outline:2px solid var(--mint);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 
@@ -432,3 +438,107 @@ path.glow{filter:drop-shadow(0 0 6px #ffffff40)}
 .msm button:hover{background:#ffffff14}
 .maplibregl-canvas{outline:none}
 .fs-par{z-index:9999!important;isolation:auto!important}
+
+/* ===== Navigare (static/nav.js): bara de jos pe telefon, randul de sectiuni, tinte de atingere ===== */
+:root{--tabbar-h:60px;--subnav-h:0px}
+#subnav:not([hidden]){position:sticky;top:calc(61px + env(safe-area-inset-top));z-index:20;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:8px 14px;background:var(--bg);border-bottom:1px solid var(--line)}
+#subnav::-webkit-scrollbar{display:none}
+#subnav a{flex:0 0 auto;display:inline-flex;align-items:center;min-block-size:32px;padding:5px 13px;border-radius:99px;color:var(--mut);text-decoration:none;font-size:14px;font-weight:500;white-space:nowrap;background:var(--surface-lo)}
+#subnav a:hover{color:var(--tx)}
+#subnav a.on{color:#fff;background:var(--surface-hi);box-shadow:inset 0 -2px 0 var(--mint)}          /* sectiunea curenta: si culoare, si linie dedesubt (nu doar culoare) */
+#tabbar:not([hidden]){position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;background:#0f1216f2;backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:0 max(6px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(6px,env(safe-area-inset-left))}
+#tabbar a,#tabbar button{flex:1 1 0;min-inline-size:0;min-block-size:var(--tabbar-h);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;background:none;color:var(--mut);font:inherit;font-size:11px;font-weight:500;text-decoration:none;cursor:pointer}
+#tabbar svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#tabbar span{max-inline-size:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tabbar .on{color:var(--mint);box-shadow:inset 0 2px 0 var(--mint)}
+#subnav a:focus-visible,#tabbar a:focus-visible,#tabbar button:focus-visible,#nav a:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.scats{top:calc(61px + var(--subnav-h) + env(safe-area-inset-top))}
+#nav a,#subnav a{min-block-size:var(--target)}
+@media(max-width:899.98px){
+  #topbar #burger{display:none}                                                                 /* sertarul se deschide din „Mai mult" */
+  #app{padding-bottom:calc(var(--tabbar-h) + 28px + env(safe-area-inset-bottom))}
+  html{scroll-padding-bottom:calc(var(--tabbar-h) + env(safe-area-inset-bottom))}
+  #selbar{bottom:calc(var(--tabbar-h) + 12px + env(safe-area-inset-bottom))}
+}
+@media(min-width:900px){#tabbar{display:none!important}#subnav:not([hidden]){top:0;margin:0;padding:10px 0}}
+.seg button[aria-pressed="true"]{background:var(--surface-hi);color:var(--tx);box-shadow:inset 0 -2px 0 var(--mint)}   /* butoanele de perioada: starea vine din ARIA; linia dedesubt, fiindca fundalul singur nu are contrast de 3:1 */
+.lfnote{display:block;margin:6px 4px 0;font-size:12px}
+
+/* Ferestre de confirmare (static/lib.js, <dialog> nativ): fara role/aria-modal/capcana de focus, le face browserul */
+dialog:modal{overscroll-behavior:contain}
+dialog.dlg{border:1px solid var(--line);border-radius:var(--r);background:var(--card2);color:var(--tx);padding:18px;inline-size:min(92vw,420px)}
+dialog.dlg::backdrop{background:#000a;overflow:hidden;overscroll-behavior:contain}
+.dlg-msg{margin:0 0 16px;line-height:1.45;white-space:pre-line}
+.dlg-actions{display:flex;gap:10px;justify-content:flex-end}
+.dlg-actions button{min-block-size:var(--target);padding:8px 16px;border-radius:12px;border:1px solid var(--line);background:var(--surface-hi);color:var(--tx);font:inherit;font-weight:700;cursor:pointer}
+.dlg-actions .dlg-ok{background:var(--mint);color:#06231b;border:0}
+
+/* Butoane care arata ca textul / chipul / cardul pe care il inlocuiesc (erau <a href="#">): fara aspectul implicit al butonului */
+button.lnk,button.chip,button.rp-go{font-family:inherit;border:0;margin:0;cursor:pointer;-webkit-appearance:none;appearance:none}
+button.lnk{background:none;padding:0;color:inherit;font-size:inherit;text-align:inherit;text-decoration:underline}
+button.chip{text-align:left}
+
+/* ---------- fundal cu vremea din locul masinii (static/f_weather.js) ----------
+   Doar transform / opacity in animatii; miscarea porneste numai la prefers-reduced-motion: no-preference; [data-anim="off"] o opreste (butonul ⏸). */
+:root{--in-oklab:}
+@supports (background:linear-gradient(in oklab,white,black)){:root{--in-oklab:in oklab}}
+.wx{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;border-radius:inherit;container-type:size;contain:strict;isolation:isolate;--sky1:#3f8fe0;--sky2:#a9d4f5;--tint:#0000}
+.wx[data-day="0"]{--sky1:#060b18;--sky2:#14233f}.wx[data-day="0"] .wxsky{opacity:.72}
+.wx[data-kind="partly"]{--sky1:#3d6fa6;--sky2:#8fb2d3}.wx[data-kind="partly"][data-day="0"]{--sky1:#0a1020;--sky2:#1b2a46}
+.wx[data-kind="cloudy"]{--sky1:#59626e;--sky2:#8d97a3}.wx[data-kind="cloudy"][data-day="0"]{--sky1:#161b24;--sky2:#2b3340}
+.wx[data-kind="rain"]{--sky1:#3a4552;--sky2:#6b7988}.wx[data-kind="rain"][data-day="0"]{--sky1:#0f141c;--sky2:#242d3a}
+.wx[data-kind="snow"]{--sky1:#7a8aa0;--sky2:#c4cfdd}.wx[data-kind="snow"][data-day="0"]{--sky1:#1b2433;--sky2:#394a63}
+.wx[data-kind="fog"]{--sky1:#7d878f;--sky2:#aab2b9}.wx[data-kind="fog"][data-day="0"]{--sky1:#1e242a;--sky2:#3a434b}
+.wx[data-season="autumn"]{--tint:#e07a22b3}.wx[data-season="spring"]{--tint:#7fdc7a80}.wx[data-season="summer"][data-day="1"]{--tint:#ffd05a80}.wx[data-season="winter"]{--tint:#5f86b8b3}
+.wxsky{position:absolute;inset:0;opacity:.88;background:linear-gradient(to top,var(--tint),#0000 85%),linear-gradient(to bottom var(--in-oklab),var(--sky1),var(--sky2));background-blend-mode:normal}
+.wx[data-season="winter"]{box-shadow:inset 0 0 46px 8px #d6ecff55}
+.wx i{position:absolute;display:block}
+.wxsun{right:-2%;top:-10%;width:26%;aspect-ratio:1;border-radius:50%;background:radial-gradient(closest-side,#fff7d6f2 0 22%,#ffe38a88 38%,#ffd05a00 100%)}
+.wxsun.hot::after{content:"";position:absolute;inset:-30%;border-radius:50%;background:repeating-conic-gradient(#ffe9a044 0 6deg,#0000 6deg 20deg);-webkit-mask:radial-gradient(closest-side,#0000 35%,#000 36%,#0000 100%);mask:radial-gradient(closest-side,#0000 35%,#000 36%,#0000 100%)}
+.wxmoon{right:12%;top:8%;width:15%;aspect-ratio:1;border-radius:50%;background:#f4f1df;box-shadow:inset -9px -3px 0 0 #b9b79f,0 0 26px 6px #dfe6ff44}
+.wxstar{width:var(--s);height:var(--s);border-radius:50%;background:#fff;opacity:.8}
+.wxcl{left:-45%;width:var(--w);aspect-ratio:2.6;border-radius:50%;opacity:var(--o);background:radial-gradient(closest-side,#fffffff0,#fffffff0 30%,#ffffff00);translate:0 0}
+.wxcl.dk{background:radial-gradient(closest-side,#9ba5b1f0,#9ba5b1c0 35%,#9ba5b100)}
+.wx[data-day="0"] .wxcl{background:radial-gradient(closest-side,#56627ae0,#56627aa0 35%,#56627a00)}
+.wxfog{left:-30%;width:160%;height:26%;background:linear-gradient(to right,#0000,#e6ebefaa 30%,#e6ebefaa 70%,#0000);opacity:.7}
+.wxrain{top:-14%;width:1.5px;height:var(--h);border-radius:2px;background:linear-gradient(to bottom,#cfe4ff00,#cfe4ffcc);rotate:var(--a)}
+.wxsnow{top:-6%;width:calc(var(--r)*2);height:calc(var(--r)*2);border-radius:50%;background:#fff;opacity:.9}
+.wxleaf,.wxpetal{top:-6%}
+.wxleaf{width:11px;height:16px;border-radius:0 100% 0 100%}.wxleaf.c0{background:#d9822b}.wxleaf.c1{background:#a9482a}.wxleaf.c2{background:#e1b13d}
+.wxpetal{width:10px;height:7px;border-radius:70% 30% 70% 30%;background:#ffc4dc;opacity:.9}
+.wxsnow.soft{opacity:.85;box-shadow:0 0 4px 1px #5b82b399}.wxfly.day{background:#fff6c4;box-shadow:0 0 6px 2px #ffe9808c;opacity:.5}
+.wxfly{width:4px;height:4px;border-radius:50%;background:#d9ff7a;box-shadow:0 0 8px 3px #c8ff5a88;opacity:.2}
+.wxspark{width:3px;height:3px;border-radius:50%;background:#e8f6ff;box-shadow:0 0 6px 2px #bfe3ff99;opacity:.15}
+.wxrain,.wxsnow,.wxleaf,.wxpetal{translate:0 var(--y,30cqh)}   /* fara miscare: particulele raman la pozitii fixe, in scena */
+.wxflash{inset:0;background:#e8efff;opacity:0}
+.wxbadge{position:absolute;left:8px;top:8px;z-index:3;display:flex;align-items:center;gap:2px;background:#0b0d10a8;border:1px solid #ffffff1a;border-radius:99px;padding:0 0 0 10px;font-size:12px;font-weight:700;color:var(--tx);backdrop-filter:blur(6px);pointer-events:auto;line-height:1}
+.wxbadge span{padding:7px 0}
+.wxbadge button{border:0;background:none;color:var(--mut);min-width:34px;min-height:34px;border-radius:99px;font-size:13px;cursor:pointer}
+.wxbadge button:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.stage.photo:has(.wx) img{mix-blend-mode:normal}
+.stage.photo:has(.wx)::before{display:none}
+@media (prefers-reduced-motion:no-preference){
+  .wxstar{animation:wxtw 4s ease-in-out infinite}
+  .wxsun{animation:wxsun 9s ease-in-out infinite}.wxsun.hot::after{animation:wxspin 90s linear infinite}
+  .wxcl{animation:wxdrift 90s linear infinite}
+  .wxfog{animation:wxfogd 50s linear infinite}
+  .wxrain{animation:wxrain .9s linear infinite}
+  .wxsnow{animation:wxfall 8s linear infinite,wxsway 3.5s ease-in-out infinite}
+  .wxleaf{animation:wxfall 11s linear infinite,wxsway 4s ease-in-out infinite}
+  .wxpetal{animation:wxfall 13s linear infinite,wxsway 4.5s ease-in-out infinite}
+  .wxfly{animation:wxblink 6s ease-in-out infinite,wxroam 9s ease-in-out infinite}
+  .wxspark{animation:wxtw 3s ease-in-out infinite}
+  .wxflash{animation:wxflash 9s linear infinite}
+  .wx[data-anim="off"] *{animation-play-state:paused}
+}
+@keyframes wxtw{0%,100%{opacity:.15}50%{opacity:.95}}
+@keyframes wxsun{0%,100%{opacity:.85;transform:scale(1)}50%{opacity:1;transform:scale(1.06)}}
+@keyframes wxspin{to{transform:rotate(360deg)}}
+@keyframes wxdrift{from{transform:translateX(0)}to{transform:translateX(260cqw)}}
+@keyframes wxfogd{from{transform:translateX(0)}to{transform:translateX(30cqw)}}
+@keyframes wxrain{from{translate:0 -4cqh}to{translate:var(--dx,0) 120cqh}}
+@keyframes wxfall{from{translate:0 -4cqh}to{translate:0 112cqh}}
+@keyframes wxsway{0%,100%{transform:translateX(calc(var(--sw)*-1)) rotate(-25deg)}50%{transform:translateX(var(--sw)) rotate(35deg)}}
+@keyframes wxblink{0%,100%{opacity:.1}50%{opacity:1}}
+@keyframes wxroam{0%,100%{transform:translate(0,0)}50%{transform:translate(var(--dx),var(--dy))}}
+@keyframes wxflash{0%,92%{opacity:0}93%{opacity:.26}95%{opacity:0}98%{opacity:.16}100%{opacity:0}}

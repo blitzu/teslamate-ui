@@ -53,6 +53,13 @@ def thin(points, per):
     return out
 
 
+# --- dependente (tools/gen_needs.py) ---
+NEEDS = ('DBDown', 'DRIVECOST', 'NotFound', 'OWN', 'TAGS', 'TRIP_GAP', '_dtp', 'charges', 'drives', 'drives_by_ids', 'has_cars', 'list_filters', 'q',
+    'route',)
+PROVIDES = ('TAGS',)
+# --- /dependente ---
+
+
 def init(S):
     S.OWN.migrate('tags', ['create table tags (id integer primary key, name text not null unique collate nocase)',
                            'create table tag_links (kind text not null, ref integer not null, tag_id integer not null, primary key (kind, ref, tag_id))',

@@ -102,6 +102,12 @@ def weighted_share(rows, power, expected):
     return dict(phi=min(1.0, sp / sw), phi_batt=min(1.0, sb / sw), minutes=n)
 
 
+# --- dependente (tools/gen_needs.py) ---
+NEEDS = ('BG_TASKS', 'ENERGYSRC', 'HA', 'OWN', 'RC_CACHE', 'cget', 'ha_history', 'ha_ok', 'ha_state', 'log', 'q', 'route',)
+PROVIDES = ('ENERGYSRC',)
+# --- /dependente ---
+
+
 def init(S):
     lock = threading.Lock()
     S.OWN.migrate('energysrc', ['create table src_min (t integer primary key, pv real, grid real, batt real, soc real, phi real, phib real, g real)'])

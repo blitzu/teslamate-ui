@@ -28,7 +28,7 @@ const EN = {
   'Kilometri pe zi': 'Kilometres per day', 'Încărcare': 'Charging', 'Cost total': 'Total cost', 'Cost / 100 km': 'Cost / 100 km',
   'kWh încărcați pe zi': 'kWh charged per day', 'Autonomie estimată la 100% (km)': 'Estimated range at 100% (km)',
   'Calculată din autonomia ideală raportată la nivelul bateriei; scăderea lentă în timp indică degradarea.': 'Calculated from ideal range reported against battery level; a slow decline over time indicates degradation.',
-  'Stare mașină (ultimele 30 de zile)': 'Car state (last 30 days)', 'Actualizări software': 'Software updates',
+  'Stare mașină (ultimele 30 de zile)': 'Car state (last 30 days)', 'Plătit pe zi': 'Paid per day', 'Actualizări software': 'Software updates',
   'Comenzile apar după ce mașina e conectată în TeslaMate și contul Tesla e autorizat.': 'Controls appear once the car is connected in TeslaMate and the Tesla account is authorised.',
   'Aplicație Tesla (client id/secret) și domeniu configurate': 'Tesla app (client id/secret) and domain configured',
   'Cheie publică generată': 'Public key generated', 'Cont Tesla autorizat': 'Tesla account authorised', 'PIN setat': 'PIN set',
@@ -111,12 +111,9 @@ function line(pts, o = {}) {
   <text x="${pl - 5}" y="${Y(y1) + 3}" text-anchor="end">${nf(y1, o.dec || 0)}</text><text x="${pl - 5}" y="${Y(y0) + 3}" text-anchor="end">${nf(y0, o.dec || 0)}</text>
   <text x="${pl}" y="${H - 3}">${fmtX(x0)}</text><text x="${W - pr}" y="${H - 3}" text-anchor="end">${fmtX(x1)}</text></svg>`;
 }
-function bars(items, o = {}) {
+function bars(items, o = {}) {                                           // o singura serie; implementarea e barChart (static/lib.js)
   if (!items.length) return '<div class="mut" style="padding:20px 0;font-size:13px">Prea puține date</div>';
-  const W = 340, H = o.h || 110, pb = 18, mx = Math.max(...items.map((i) => i.v), 1);
-  const bw = (W - 8) / items.length;
-  const b = items.map((it, i) => { const h = (it.v / mx) * (H - pb - 14); return `<rect x="${4 + i * bw + bw * .12}" y="${H - pb - h}" width="${Math.max(1.5, bw * .76)}" height="${Math.max(h, it.v > 0 ? 1.5 : 0)}" rx="${Math.min(4, bw * .3)}" fill="${o.color || '#6fd6b8'}"/>`; }).join('');
-  return `<svg viewBox="0 0 ${W} ${H}">${b}<text x="4" y="${H - 3}">${esc(items[0].l)}</text><text x="${W - 4}" y="${H - 3}" text-anchor="end">${esc(items[items.length - 1].l)}</text><text x="${W - 4}" y="10" text-anchor="end">max ${nf(mx, o.dec || 0)}</text></svg>`;
+  return barChart(items.map((i) => ({ l: i.l, v: [i.v] })), [o.color || '#6fd6b8'], { h: o.h || 110, pb: 18, dec: o.dec || 0, labels: 'ends', rx: Math.min(4, (332 / items.length) * .3), gap: .12 });
 }
 
 /* ---------- car svg ---------- */
@@ -200,14 +197,6 @@ function mapBase(map) {
   new Ctl().addTo(map);
   apply();
 }
-/* traseu cu stralucire: un strat lat si transparent sub linia propriu-zisa */
-function glowLine(pts, color, w) {
-  const g = window.L.layerGroup();
-  window.L.polyline(pts, { color, weight: (w || 5) + 9, opacity: .16, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(g);
-  window.L.polyline(pts, { color, weight: w || 5, opacity: .95, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(g);
-  return g;
-}
-
 /* ---------- pages ---------- */
 function cur() { return S.cars.find((c) => c.id === car) || S.cars[0]; }
 const carPng = (c) => '/car.png?c=' + encodeURIComponent((c && c.color) || '') + '&m=' + encodeURIComponent((c && c.model) || '');          // poza de sus: a utilizatorului, altfel Model 3 revopsit / desenul generic, in culoarea masinii
@@ -250,7 +239,7 @@ function pageCar() {
 <div class="top row"><div><h1>${esc(c.name || L.display_name || 'Tesla')}</h1><small>${esc(c.marketing_name || ('Model ' + (c.model || '')))}${c.trim && !/^\d+$/.test(c.trim) ? ' · ' + esc(c.trim) : ''}${age ? ' · ' + age : ''}</small></div><div class="sp"></div>${S.demo ? '<span class="pill demo">DEMO</span>' : ''}<span class="pill ${pc}">${esc(st)}</span></div>
 ${driving && typeof liveDriveBanner === 'function' ? liveDriveBanner(L) : ''}
 <div class="card" style="margin-top:12px">
-  ${carViewSwitch(c, v34)}<div class="stage photo ${v34 ? 'v34' : c.image === '/car.png' ? 'top' : ''} ${charging ? 'chg' : ''}" id="stage">${v34 ? carView34(c, L) : c.image ? `<div class="cw ${carStateClass(L)}"><img src="${esc(c.image === '/car.png' ? carPng(c) : c.image)}" alt="">${c.image === '/car.png' ? openPhoto(L, (S.opens || {})[c.id]) : ''}</div>` : carSvg(L)}${!v34 && c.image === '/car.png' && c.tpms !== 'none' ? ['fl', 'fr', 'rl', 'rr'].map((k) => { const v = L['tpms_pressure_' + k]; return `<span class="tw ${k} ${v != null && v < 2.5 ? 'low' : ''}">${v == null ? '—' : nf(v, 1)}<small>bar</small></span>`; }).join('') : ''}</div>
+  ${carViewSwitch(c, v34)}<div class="stage photo ${v34 ? 'v34' : c.image === '/car.png' ? 'top' : ''} ${charging ? 'chg' : ''}" id="stage">${typeof wxLayer === 'function' ? wxLayer(L) : ''}${v34 ? carView34(c, L) : c.image ? `<div class="cw ${carStateClass(L)}"><img src="${esc(c.image === '/car.png' ? carPng(c) : c.image)}" alt="">${c.image === '/car.png' ? openPhoto(L, (S.opens || {})[c.id]) : ''}</div>` : carSvg(L)}${!v34 && c.image === '/car.png' && c.tpms !== 'none' ? ['fl', 'fr', 'rl', 'rr'].map((k) => { const v = L['tpms_pressure_' + k]; return `<span class="tw ${k} ${v != null && v < 2.5 ? 'low' : ''}">${v == null ? '—' : nf(v, 1)}<small>bar</small></span>`; }).join('') : ''}</div>
   ${c.tpms === 'none' ? `<div class="tpn">🛞 ${X('Fără senzori de presiune (TPMS indirect): mașina nu raportează presiunea anvelopelor.', 'No pressure sensors (indirect TPMS): the car does not report tyre pressure.')}</div>` : `<div class="tpr ${c.image === '/car.png' && !v34 ? 'hide' : ''}">${['fl', 'fr', 'rl', 'rr'].map((k, i) => { const v = L['tpms_pressure_' + k]; return `<span class="${v != null && v < 2.5 ? 'low' : ''}"><i>${['Față stânga', 'Față dreapta', 'Spate stânga', 'Spate dreapta'][i]}</i><b>${v == null ? '—' : nf(v, 1)}</b> bar</span>`; }).join('')}</div>`}
   <div class="row" style="align-items:flex-end;margin-top:4px"><div class="pct">${nf(soc)}<small>%</small></div><div class="rng"><b>${nf(range)}</b> km autonomie</div></div>
   <div class="bar"><div class="fill ${socCls(soc)} ${charging ? 'chg' : ''}" style="width:${Math.max(0, Math.min(100, soc || 0))}%"></div>${lim ? `<div class="lim" style="left:calc(${Math.min(100, lim)}% - 1px)"></div>` : ''}</div>
@@ -294,6 +283,7 @@ async function afterCar() {
   drawMap($('#map'), c.live || {});
   renderCmds();
   refreshOpenings(c);
+  if (typeof wxAfter === 'function') wxAfter(c.live || {});
   document.querySelectorAll('[data-cv]').forEach((b) => b.onclick = () => { lsSet('car_view', b.dataset.cv); render(); });
   const im = $('#stage img');
   if (im) im.onerror = () => { if ($('#stage .cw34')) { lsSet('car_view', 'top'); render(); return; } $('#stage').classList.remove('photo'); $('#stage').innerHTML = carSvg(c.live || {}); };
@@ -308,7 +298,7 @@ async function afterCar() {
 
 const tagChips = (t) => (t || []).map((x) => `<span class="tg">${esc(x)}</span>`).join('');
 function driveItem(d) {
-  const wh = d.distance > 0 && d.kwh != null ? d.kwh * 1000 / d.distance : null;
+  const wh = whKm(d.distance, d.kwh);
   return `<a class="item" data-id="${d.id}" href="#/drive/${d.id}"><div class="t"><span>${esc(d.start_name)}</span><span class="arr">→</span><span>${esc(d.end_name)}</span>${tagChips(d.tags)}</div>
   <div class="m"><span><b>${nf(d.distance, 1)}</b> km</span><span><b>${hm(d.duration_min)}</b></span><span><b>${nf(d.kwh, 1)}</b> kWh</span><span><b>${nf(wh)}</b> Wh/km</span>${driveCostChip(d)}<span>${tm(d.start_date)}–${tm(d.end_date)}</span><span class="soc">${nf(d.start_soc)}% → ${nf(d.end_soc)}%</span></div></a>`;
 }
@@ -335,7 +325,7 @@ async function pageList(kind) {
   });
   const km = rows.reduce((s, x) => s + (x.distance || 0), 0);
   const sub = `<small>${rows.length}${more ? '+' : ''} ${X('curse', 'drives')} · ${nf(km, 0)} km${more ? ' · ' + X('primele ', 'first ') + f.n : ''}</small>`;
-  return `<div class="top"><h1>${title}</h1>${sub}</div>${bar}${lfSelBar(kind)}${ctl}` + html + (more ? `<div class="links" style="margin:14px 2px"><a href="#" data-lfmore="${f.n}">${X('Încarcă încă ', 'Load ')}${f.n}${X('', ' more')}</a></div>` : '');
+  return `<div class="top"><h1>${title}</h1>${sub}</div>${bar}${lfSelBar(kind)}${ctl}` + html + (more ? `<div class="links" style="margin:14px 2px"><button type="button" data-lfmore="${f.n}">${X('Încarcă încă ', 'Load ')}${f.n}${X('', ' more')}</button></div>` : '');
 }
 function afterList(kind) { lfBind(kind, () => render()); lfSelBind(kind); }
 
@@ -348,7 +338,7 @@ async function pageDrive(id) {
   await lfLoadTags();
   const d = await api('/api/drive_row/' + id + '?car=' + car);
   const dd = await api('/api/drive/' + id), pts = dd.points;
-  const wh = d && d.distance > 0 && d.kwh != null ? d.kwh * 1000 / d.distance : null;
+  const wh = d ? whKm(d.distance, d.kwh) : null;
   const t = (p) => +T(p[0]);
   const html = `<a class="back" href="#/drives">‹ Curse</a>
   <div class="top"><h1 style="font-size:21px">${esc(tr(d?.start_name))} → ${esc(tr(d?.end_name))}</h1><small>${d ? fdate(T(d.start_date), { weekday: 'long', day: 'numeric', month: 'long' }) + ' · ' + tm(d.start_date) + '–' + tm(d.end_date) : ''}</small></div>
@@ -402,22 +392,26 @@ async function pageCharge(id) {
   ${sec('Energie adăugată (kWh)', line(pts.map((p) => [t(p), p[5]]), { color: '#7aa8ff', fx, dec: 1 }))}`;
 }
 
+/* Wh/km al unei curse: aceeasi regula ca pe server (features/metrics.py): energie pozitiva, cel putin 1 km, cel mult 1500 Wh/km; altfel nu se arata o cifra inselatoare. */
+const whKm = (km, kwh) => { const k = +km, e = +kwh; if (!(k >= 1) || !(e > 0)) return null; const w = e * 1000 / k; return w <= 1500 ? w : null; };
 let days = 30;
 async function statsBody(embed) {
-  const [o, b] = await Promise.all([api('/api/overview?car=' + car + '&days=' + days), api('/api/battery?car=' + car)]);
+  LF_TAGS = [];
+  const [o, b] = await Promise.all([api('/api/overview?car=' + car + lfQuery('stats') + (lfRange('stats')[0] ? '' : '&days=3650')), api('/api/battery?car=' + car)]);
   const d = o.drives, ch = o.charges;
-  const wh = (d.km_e || 0) > 0 ? d.kwh * 1000 / d.km_e : null;                    // doar km din cursele cu autonomie cunoscuta (cele importate pot lipsi)
+  const wh = (d.km_v || 0) > 0 ? d.kwh_v * 1000 / d.km_v : null;                  // doar cursele valide (peste 1 km, autonomie la ambele capete, energie pozitiva, sub 1500 Wh/km): aceeasi regula ca la Statistici consum
   const SM = { online: ['Online', '#6fd6b8'], asleep: ['Doarme', '#7aa8ff'], offline: ['Offline', '#7f8994'] };
   const tot = b.states.reduce((s, x) => s + x.hours, 0) || 1;
   const stateBar = b.states.length ? `<div style="display:flex;height:16px;border-radius:99px;overflow:hidden;margin-top:6px">${b.states.map((x) => `<div title="${esc(x.s)}" style="width:${x.hours / tot * 100}%;background:${(SM[x.s] || ['', '#555'])[1]}"></div>`).join('')}</div>
     <div class="legend">${b.states.map((x) => `<span><i style="background:${(SM[x.s] || ['', '#555'])[1]}"></i>${esc((SM[x.s] || [x.s])[0])} ${nf(x.hours / tot * 100)}%</span>`).join('')}</div>` : '<div class="mut" style="font-size:13px;padding:10px 0">Prea puține date</div>';
   const lab = (k) => new Date(k + 'T00:00:00').toLocaleDateString(LOC(), { day: 'numeric', month: 'short' });
   return `${embed ? '' : '<div class="top"><h1>Statistici</h1></div>'}
-  <div class="seg" style="margin-top:12px">${[7, 30, 90, 365].map((n) => `<button data-d="${n}" class="${n === days ? 'on' : ''}">${n === 365 ? tr('1 an') : n + tr(' zile')}</button>`).join('')}</div>
+  ${lfBar('stats', { noPage: true })}
   <h2>Conducere</h2><div class="grid">${stat('Distanță', nf(d.km), 'km')}${stat('Curse', nf(d.n))}${stat('Timp la volan', hm(d.minutes))}${stat('Consum mediu', nf(wh), 'Wh/km')}${stat('Energie folosită', nf(d.kwh), 'kWh')}${stat('Viteză maximă', nf(d.vmax), 'km/h')}</div>
   ${sec('Kilometri pe zi', bars(o.by_day.map((x) => ({ l: lab(x.day), v: x.km })), { color: '#7aa8ff' }))}
   <h2>Încărcare</h2><div class="grid">${stat('Încărcări', nf(ch.n))}${stat('Energie adăugată', nf(ch.kwh), 'kWh')}${costStats(ch, d)}</div>
   ${sec('kWh încărcați pe zi', bars(o.charge_by_day.map((x) => ({ l: lab(x.day), v: x.kwh })), { color: '#d9ba80' }))}
+  ${o.charge_by_day.some((x) => x.cost > 0) ? sec(tr('Plătit pe zi') + ' (' + CU() + ')', bars(o.charge_by_day.map((x) => ({ l: lab(x.day), v: x.cost })), { color: '#6fd6b8', dec: 0 })) : ''}
   ${iceBlock(o)}
   <h2>Stare mașină (ultimele 30 de zile)</h2><div class="card">${stateBar}</div>`;
 }
@@ -459,7 +453,7 @@ async function sendCmd(name, label, arg, tile) {
   const msg = (t, cls) => { window.__cm = [t, cls, Date.now()]; const m = $('#cmdmsg'); if (m) { m.textContent = t; m.className = 'toast ' + (cls || ''); } };
   msg(label + '…', 'busy'); if (tile) tile.classList.add('busy');
   try {
-    const r = await fetch('/api/cmd/' + name, { method: 'POST', headers: { 'X-Pin': pin, 'Content-Type': 'application/json' }, body: JSON.stringify({ car, arg }) });
+    const r = await postPin('/api/cmd/' + name, JSON.stringify({ car, arg }), pin);
     const j = await r.json();
     if (r.status === 403 && /PIN/i.test(j.reason || '')) { pinClear(); msg(tr('PIN greșit.'), 'bad'); return; }
     msg(j.ok ? '✓ ' + label + (j.via === 'ble' ? ' · BLE' : '') : '✗ ' + label + (j.reason ? ' — ' + j.reason : ''), j.ok ? 'ok' : 'bad');
@@ -477,7 +471,7 @@ async function renderCmds() {
     const step = (ok, t) => `<div class="row" style="padding:5px 0"><span style="width:22px">${ok ? '✓' : '○'}</span><span class="${ok ? '' : 'mut'}">${t}</span></div>`;
     setHtml(box, `<div class="card">${step(f.configured, 'Aplicație Tesla (client id/secret) și domeniu configurate')}${step(f.key, 'Cheie publică generată')}${step(f.pin, 'PIN setat')}${step(f.registered, 'Domeniu înregistrat la Tesla')}${step(f.authorized, 'Cont Tesla autorizat')}
       <div class="links" style="flex-wrap:wrap">
-        ${f.configured && f.pin && !f.registered ? '<a href="#" id="fl-reg">Înregistrează domeniul la Tesla</a>' : ''}
+        ${f.configured && f.pin && !f.registered ? '<button type="button" id="fl-reg">Înregistrează domeniul la Tesla</button>' : ''}
         ${f.configured && f.registered && !f.authorized ? '<a href="/api/fleet/login">Conectează contul Tesla</a>' : ''}
         ${f.configured && f.authorized ? `<a href="https://tesla.com/_ak/${esc(f.domain)}" target="_blank" rel="noopener">Instalează cheia virtuală în mașină</a>` : ''}
       </div><p class="note" id="fl-msg"></p></div>`);
@@ -487,7 +481,7 @@ const rg = $('#fl-reg');
     const pin = await getPin(); if (!pin) return;
     const m = $('#fl-msg'); if (m) m.textContent = tr('Se înregistrează…');
     try {
-      const r = await fetch('/api/fleet/register', { method: 'POST', headers: { 'X-Pin': pin, 'Content-Type': 'application/json' }, body: '{}' });
+      const r = await postPin('/api/fleet/register', '{}', pin);
       const j = await r.json();
       if (r.status === 403) { pinClear(); if (m) m.textContent = tr('PIN greșit.'); return; }
       if (m) m.textContent = j.ok ? tr('Domeniu înregistrat.') : ('✗ ' + (j.step || '') + ' ' + (j.code || '') + ' ' + JSON.stringify(j.detail || '').slice(0, 240));
@@ -524,22 +518,13 @@ const rg = $('#fl-reg');
     <div class="seg" style="margin-top:6px">${[70, 80, 90, 100].map((n) => `<button ${S.public_demo ? 'disabled' : ''} data-cmd="charge_limit" data-label="${tr('Limită')} ${n}%" data-arg="${n}" class="${L.charge_limit_soc === n ? 'on' : ''}">${n}%</button>`).join('')}</div>
     <div class="toast" aria-live="polite" id="cmdmsg">Comenzile pot trezi mașina (durează câteva secunde).</div>`);
   { const cm = window.__cm; if (cm && Date.now() - cm[2] < 10000) { const m = $('#cmdmsg'); if (m) { m.textContent = cm[0]; m.className = 'toast ' + (cm[1] || ''); } } }
-  box.querySelectorAll('[data-cmd]').forEach((el) => el.onclick = () => {
-    if (el.dataset.ask && !confirm(tr(el.dataset.ask))) return;
+  box.querySelectorAll('[data-cmd]').forEach((el) => el.onclick = async () => {
+    if (el.dataset.ask && !await askConfirm(tr(el.dataset.ask))) return;
     sendCmd(el.dataset.cmd, el.dataset.label, el.dataset.arg ? +el.dataset.arg : undefined, el);
   });
 }
 
 /* ---------- router ---------- */
-const ICON = {
-  car: 'M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z',
-  drives: 'M19 15.18V7c0-2.21-1.79-4-4-4s-4 1.79-4 4v10c0 1.1-.9 2-2 2s-2-.9-2-2V8.82C8.16 8.4 9 7.3 9 6c0-1.66-1.34-3-3-3S3 4.34 3 6c0 1.3.84 2.4 2 2.82V17c0 2.21 1.79 4 4 4s4-1.79 4-4V7c0-1.1.9-2 2-2s2 .9 2 2v8.18c-1.16.41-2 1.51-2 2.82 0 1.66 1.34 3 3 3s3-1.34 3-3c0-1.3-.84-2.4-2-2.82z',
-  charges: 'M11 21h-1l1-7H7.5c-.58 0-.57-.32-.38-.66.19-.34.05-.08.07-.12C8.48 10.94 10.42 7.54 13 3h1l-1 7h3.5c.49 0 .56.33.47.51l-.07.15C12.96 17.55 11 21 11 21z',
-  climate: IC.climate,
-  settings: 'M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.488.488 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 00-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z',
-  stats: 'M5 9.2h3V19H5V9.2zM10.6 5h2.8v14h-2.8V5zm5.6 8H19v6h-2.8v-6z',
-};
-const TABS = [['car', 'Mașină'], ['climate', 'Clima'], ['drives', 'Curse'], ['charges', 'Încărcări'], ['stats', 'Statistici'], ['settings', 'Setări']];
 function renderNav(active) { drawNav(active); }
 let renderSeq = 0, lastRendered = '';
 const PG = (p) => (Object.prototype.hasOwnProperty.call(PAGES, p) ? PAGES[p] : undefined);      // fara nume mostenite (#/constructor)
@@ -564,7 +549,7 @@ async function render() {
     else if (p === 'drive') html = await pageDrive(arg);
     else if (p === 'charge') html = await pageCharge(arg);
     else if (p === 'stats') { actMode = 'stats'; html = await pageActivity(); }
-    else if (p === 'activity') html = await pageActivity();
+    else if (p === 'activity') { actMode = 'feed'; html = await pageActivity(); }
     else if (p === 'parked' || p === 'sleep') html = await pageSleep();
     else if (p === 'battery') html = await pageBattery();
     else if (p === 'notifications') html = pageNotif();
@@ -575,7 +560,7 @@ async function render() {
     else if (p === 'climate') html = pageClimate();
     else if (p === 'trip') html = '';
     else { location.replace('#/car'); return; }
-  } catch (e) { html = `<div class="empty">${tr('Eroare la încărcare: ')}${esc(e.message)}<br><a href="#" id="retry" style="color:var(--gold)">${X('Reîncearcă', 'Retry')}</a></div>`; }
+  } catch (e) { html = `<div class="empty">${tr('Eroare la încărcare: ')}${esc(e.message)}<br><button type="button" class="lnk" id="retry" style="color:var(--gold)">${X('Reîncearcă', 'Retry')}</button></div>`; }
   if (seq !== renderSeq) return;
   if (map && p !== 'car' && p !== 'drive') { map.remove(); map = null; }
   const y = scrollY, same = lastRendered === location.hash;
@@ -657,7 +642,7 @@ async function boot() {
 document.getElementById('burger')?.addEventListener('click', () => document.body.classList.toggle('nav-open'));
 document.getElementById('backdrop')?.addEventListener('click', () => document.body.classList.remove('nav-open'));
 const mqNav = matchMedia('(max-width: 899.98px)');
-function syncNav() { const open = document.body.classList.contains('nav-open'); nav.inert = mqNav.matches && !open; document.getElementById('burger')?.setAttribute('aria-expanded', String(open)); }
+function syncNav() { const open = document.body.classList.contains('nav-open'); nav.inert = mqNav.matches && !open; document.getElementById('burger')?.setAttribute('aria-expanded', String(open)); document.getElementById('tbmore')?.setAttribute('aria-expanded', String(open)); }
 new MutationObserver(syncNav).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 mqNav.addEventListener('change', syncNav); syncNav();
 boot();

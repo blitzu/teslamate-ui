@@ -1,0 +1,1430 @@
+{
+"build_cmd": {
+"charge_limit \"x\" cu_loc": "EROARE ValueError",
+"charge_limit \"x\" fara_loc": "EROARE ValueError",
+"charge_limit 10 cu_loc": [
+"set_charge_limit",
+{
+"percent": 50
+}
+],
+"charge_limit 10 fara_loc": [
+"set_charge_limit",
+{
+"percent": 50
+}
+],
+"charge_limit 101 cu_loc": [
+"set_charge_limit",
+{
+"percent": 100
+}
+],
+"charge_limit 101 fara_loc": [
+"set_charge_limit",
+{
+"percent": 100
+}
+],
+"charge_limit 80 cu_loc": [
+"set_charge_limit",
+{
+"percent": 80
+}
+],
+"charge_limit 80 fara_loc": [
+"set_charge_limit",
+{
+"percent": 80
+}
+],
+"charge_schedule_add {\"days\": \"ALL\", \"end\": \"06:00\", \"end_on\": true, \"start\": \"23:00\"} cu_loc": "EROARE ValueError",
+"charge_schedule_add {\"days\": \"ALL\", \"end\": \"06:00\", \"end_on\": true, \"start\": \"23:00\"} fara_loc": "EROARE RuntimeError",
+"charge_schedule_add {\"days\": \"WEEKDAYS\", \"id\": 5, \"one_time\": true, \"start\": \"01:00\"} cu_loc": "EROARE ValueError",
+"charge_schedule_add {\"days\": \"WEEKDAYS\", \"id\": 5, \"one_time\": true, \"start\": \"01:00\"} fara_loc": "EROARE RuntimeError",
+"charge_schedule_del {\"id\": 7} cu_loc": [
+"remove_charge_schedule",
+{
+"id": 7
+}
+],
+"charge_schedule_del {\"id\": 7} fara_loc": [
+"remove_charge_schedule",
+{
+"id": 7
+}
+],
+"charge_schedule_del {} cu_loc": "EROARE ValueError",
+"charge_schedule_del {} fara_loc": "EROARE ValueError",
+"charge_start null cu_loc": [
+"charge_start",
+{}
+],
+"charge_start null fara_loc": [
+"charge_start",
+{}
+],
+"charge_stop null cu_loc": [
+"charge_stop",
+{}
+],
+"charge_stop null fara_loc": [
+"charge_stop",
+{}
+],
+"charging_amps {\"amps\": 0} cu_loc": [
+"set_charging_amps",
+{
+"charging_amps": 1
+}
+],
+"charging_amps {\"amps\": 0} fara_loc": [
+"set_charging_amps",
+{
+"charging_amps": 1
+}
+],
+"charging_amps {\"amps\": 16} cu_loc": [
+"set_charging_amps",
+{
+"charging_amps": 16
+}
+],
+"charging_amps {\"amps\": 16} fara_loc": [
+"set_charging_amps",
+{
+"charging_amps": 16
+}
+],
+"charging_amps {\"amps\": 99} cu_loc": [
+"set_charging_amps",
+{
+"charging_amps": 48
+}
+],
+"charging_amps {\"amps\": 99} fara_loc": [
+"set_charging_amps",
+{
+"charging_amps": 48
+}
+],
+"climate_off null cu_loc": [
+"auto_conditioning_stop",
+{}
+],
+"climate_off null fara_loc": [
+"auto_conditioning_stop",
+{}
+],
+"climate_on null cu_loc": [
+"auto_conditioning_start",
+{}
+],
+"climate_on null fara_loc": [
+"auto_conditioning_start",
+{}
+],
+"close_windows null cu_loc": [
+"window_control",
+{
+"command": "close",
+"lat": 44.4,
+"lon": 26.1
+}
+],
+"close_windows null fara_loc": [
+"window_control",
+{
+"command": "close",
+"lat": 0,
+"lon": 0
+}
+],
+"cop {\"fan_only\": true, \"on\": true} cu_loc": [
+"set_cabin_overheat_protection",
+{
+"fan_only": true,
+"on": true
+}
+],
+"cop {\"fan_only\": true, \"on\": true} fara_loc": [
+"set_cabin_overheat_protection",
+{
+"fan_only": true,
+"on": true
+}
+],
+"cop {\"on\": false} cu_loc": [
+"set_cabin_overheat_protection",
+{
+"fan_only": false,
+"on": false
+}
+],
+"cop {\"on\": false} fara_loc": [
+"set_cabin_overheat_protection",
+{
+"fan_only": false,
+"on": false
+}
+],
+"cop_temp {\"level\": 1} cu_loc": [
+"set_cop_temp",
+{
+"cop_temp": 1
+}
+],
+"cop_temp {\"level\": 1} fara_loc": [
+"set_cop_temp",
+{
+"cop_temp": 1
+}
+],
+"cop_temp {\"level\": 5} cu_loc": [
+"set_cop_temp",
+{
+"cop_temp": 2
+}
+],
+"cop_temp {\"level\": 5} fara_loc": [
+"set_cop_temp",
+{
+"cop_temp": 2
+}
+],
+"defrost {\"on\": true} cu_loc": [
+"set_preconditioning_max",
+{
+"manual_override": true,
+"on": true
+}
+],
+"defrost {\"on\": true} fara_loc": [
+"set_preconditioning_max",
+{
+"manual_override": true,
+"on": true
+}
+],
+"defrost {} cu_loc": [
+"set_preconditioning_max",
+{
+"manual_override": true,
+"on": false
+}
+],
+"defrost {} fara_loc": [
+"set_preconditioning_max",
+{
+"manual_override": true,
+"on": false
+}
+],
+"flash null cu_loc": [
+"flash_lights",
+{}
+],
+"flash null fara_loc": [
+"flash_lights",
+{}
+],
+"frunk null cu_loc": [
+"actuate_trunk",
+{
+"which_trunk": "front"
+}
+],
+"frunk null fara_loc": [
+"actuate_trunk",
+{
+"which_trunk": "front"
+}
+],
+"guest_off null cu_loc": [
+"guest_mode",
+{
+"enable": false
+}
+],
+"guest_off null fara_loc": [
+"guest_mode",
+{
+"enable": false
+}
+],
+"guest_on null cu_loc": [
+"guest_mode",
+{
+"enable": true
+}
+],
+"guest_on null fara_loc": [
+"guest_mode",
+{
+"enable": true
+}
+],
+"homelink null cu_loc": [
+"trigger_homelink",
+{
+"lat": 44.4,
+"lon": 26.1
+}
+],
+"homelink null fara_loc": "EROARE RuntimeError",
+"honk null cu_loc": [
+"honk_horn",
+{}
+],
+"honk null fara_loc": [
+"honk_horn",
+{}
+],
+"lock null cu_loc": [
+"door_lock",
+{}
+],
+"lock null fara_loc": [
+"door_lock",
+{}
+],
+"nu_exista null cu_loc": "EROARE ValueError",
+"nu_exista null fara_loc": "EROARE ValueError",
+"port_close null cu_loc": [
+"charge_port_door_close",
+{}
+],
+"port_close null fara_loc": [
+"charge_port_door_close",
+{}
+],
+"port_open null cu_loc": [
+"charge_port_door_open",
+{}
+],
+"port_open null fara_loc": [
+"charge_port_door_open",
+{}
+],
+"precond_add {\"days\": \"ALL\", \"id\": 9, \"time\": \"07:00\"} cu_loc": "EROARE ValueError",
+"precond_add {\"days\": \"ALL\", \"id\": 9, \"time\": \"07:00\"} fara_loc": "EROARE RuntimeError",
+"precond_add {\"days\": \"WEEKEND\", \"time\": \"07:45\"} cu_loc": "EROARE ValueError",
+"precond_add {\"days\": \"WEEKEND\", \"time\": \"07:45\"} fara_loc": "EROARE RuntimeError",
+"precond_del {\"id\": 3} cu_loc": [
+"remove_precondition_schedule",
+{
+"id": 3
+}
+],
+"precond_del {\"id\": 3} fara_loc": [
+"remove_precondition_schedule",
+{
+"id": 3
+}
+],
+"sched_charging {\"enable\": false, \"time\": \"00:00\"} cu_loc": "EROARE ValueError",
+"sched_charging {\"enable\": false, \"time\": \"00:00\"} fara_loc": "EROARE ValueError",
+"sched_charging {\"enable\": true, \"time\": \"23:30\"} cu_loc": "EROARE ValueError",
+"sched_charging {\"enable\": true, \"time\": \"23:30\"} fara_loc": "EROARE ValueError",
+"sched_charging {\"enable\": true, \"time\": \"25:00\"} cu_loc": "EROARE ValueError",
+"sched_charging {\"enable\": true, \"time\": \"25:00\"} fara_loc": "EROARE ValueError",
+"sched_departure {\"enable\": false} cu_loc": [
+"set_scheduled_departure",
+{
+"enable": false
+}
+],
+"sched_departure {\"enable\": false} fara_loc": [
+"set_scheduled_departure",
+{
+"enable": false
+}
+],
+"sched_departure {\"enable\": true, \"end_offpeak\": \"06:00\", \"offpeak\": true, \"precond\": true, \"time\": \"07:30\", \"weekdays\": true} cu_loc": "EROARE ValueError",
+"sched_departure {\"enable\": true, \"end_offpeak\": \"06:00\", \"offpeak\": true, \"precond\": true, \"time\": \"07:30\", \"weekdays\": true} fara_loc": "EROARE ValueError",
+"seat_heater {\"level\": 1, \"seat\": 3} cu_loc": "EROARE ValueError",
+"seat_heater {\"level\": 1, \"seat\": 3} fara_loc": "EROARE ValueError",
+"seat_heater {\"level\": 2, \"seat\": 0} cu_loc": [
+"remote_seat_heater_request",
+{
+"level": 2,
+"seat_position": 0
+}
+],
+"seat_heater {\"level\": 2, \"seat\": 0} fara_loc": [
+"remote_seat_heater_request",
+{
+"level": 2,
+"seat_position": 0
+}
+],
+"seat_heater {\"level\": 3, \"seat\": 4} cu_loc": [
+"remote_seat_heater_request",
+{
+"level": 3,
+"seat_position": 4
+}
+],
+"seat_heater {\"level\": 3, \"seat\": 4} fara_loc": [
+"remote_seat_heater_request",
+{
+"level": 3,
+"seat_position": 4
+}
+],
+"seat_heater {\"level\": 9, \"seat\": 1} cu_loc": [
+"remote_seat_heater_request",
+{
+"level": 3,
+"seat_position": 1
+}
+],
+"seat_heater {\"level\": 9, \"seat\": 1} fara_loc": [
+"remote_seat_heater_request",
+{
+"level": 3,
+"seat_position": 1
+}
+],
+"sentry_off null cu_loc": [
+"set_sentry_mode",
+{
+"on": false
+}
+],
+"sentry_off null fara_loc": [
+"set_sentry_mode",
+{
+"on": false
+}
+],
+"sentry_on null cu_loc": [
+"set_sentry_mode",
+{
+"on": true
+}
+],
+"sentry_on null fara_loc": [
+"set_sentry_mode",
+{
+"on": true
+}
+],
+"set_temps {\"driver\": 21, \"passenger\": 19} cu_loc": [
+"set_temps",
+{
+"driver_temp": 21.0,
+"passenger_temp": 19.0
+}
+],
+"set_temps {\"driver\": 21, \"passenger\": 19} fara_loc": [
+"set_temps",
+{
+"driver_temp": 21.0,
+"passenger_temp": 19.0
+}
+],
+"set_temps {\"driver\": 21.5} cu_loc": [
+"set_temps",
+{
+"driver_temp": 21.5,
+"passenger_temp": 21.5
+}
+],
+"set_temps {\"driver\": 21.5} fara_loc": [
+"set_temps",
+{
+"driver_temp": 21.5,
+"passenger_temp": 21.5
+}
+],
+"set_temps {\"driver\": 3} cu_loc": [
+"set_temps",
+{
+"driver_temp": 15,
+"passenger_temp": 15
+}
+],
+"set_temps {\"driver\": 3} fara_loc": [
+"set_temps",
+{
+"driver_temp": 15,
+"passenger_temp": 15
+}
+],
+"set_temps {} cu_loc": "EROARE ValueError",
+"set_temps {} fara_loc": "EROARE ValueError",
+"speed_limit_clear {\"pin\": \"4321\"} cu_loc": [
+"speed_limit_clear_pin",
+{
+"pin": "4321"
+}
+],
+"speed_limit_clear {\"pin\": \"4321\"} fara_loc": [
+"speed_limit_clear_pin",
+{
+"pin": "4321"
+}
+],
+"speed_limit_off {\"pin\": \"4321\"} cu_loc": [
+"speed_limit_deactivate",
+{
+"pin": "4321"
+}
+],
+"speed_limit_off {\"pin\": \"4321\"} fara_loc": [
+"speed_limit_deactivate",
+{
+"pin": "4321"
+}
+],
+"speed_limit_on {\"pin\": \"4321\"} cu_loc": [
+"speed_limit_activate",
+{
+"pin": "4321"
+}
+],
+"speed_limit_on {\"pin\": \"4321\"} fara_loc": [
+"speed_limit_activate",
+{
+"pin": "4321"
+}
+],
+"speed_limit_on {} cu_loc": "EROARE ValueError",
+"speed_limit_on {} fara_loc": "EROARE ValueError",
+"speed_limit_set {\"mph\": 10} cu_loc": [
+"speed_limit_set_limit",
+{
+"limit_mph": 50
+}
+],
+"speed_limit_set {\"mph\": 10} fara_loc": [
+"speed_limit_set_limit",
+{
+"limit_mph": 50
+}
+],
+"speed_limit_set {\"mph\": 65} cu_loc": [
+"speed_limit_set_limit",
+{
+"limit_mph": 65
+}
+],
+"speed_limit_set {\"mph\": 65} fara_loc": [
+"speed_limit_set_limit",
+{
+"limit_mph": 65
+}
+],
+"steering_heater {\"on\": true} cu_loc": [
+"remote_steering_wheel_heater_request",
+{
+"on": true
+}
+],
+"steering_heater {\"on\": true} fara_loc": [
+"remote_steering_wheel_heater_request",
+{
+"on": true
+}
+],
+"steering_heater {} cu_loc": [
+"remote_steering_wheel_heater_request",
+{
+"on": false
+}
+],
+"steering_heater {} fara_loc": [
+"remote_steering_wheel_heater_request",
+{
+"on": false
+}
+],
+"trunk null cu_loc": [
+"actuate_trunk",
+{
+"which_trunk": "rear"
+}
+],
+"trunk null fara_loc": [
+"actuate_trunk",
+{
+"which_trunk": "rear"
+}
+],
+"unlock null cu_loc": [
+"door_unlock",
+{}
+],
+"unlock null fara_loc": [
+"door_unlock",
+{}
+],
+"valet_off {\"pin\": \"1234\"} cu_loc": [
+"set_valet_mode",
+{
+"on": false,
+"password": "1234"
+}
+],
+"valet_off {\"pin\": \"1234\"} fara_loc": [
+"set_valet_mode",
+{
+"on": false,
+"password": "1234"
+}
+],
+"valet_on {\"pin\": \"12\"} cu_loc": "EROARE ValueError",
+"valet_on {\"pin\": \"12\"} fara_loc": "EROARE ValueError",
+"valet_on {\"pin\": \"1234\"} cu_loc": [
+"set_valet_mode",
+{
+"on": true,
+"password": "1234"
+}
+],
+"valet_on {\"pin\": \"1234\"} fara_loc": [
+"set_valet_mode",
+{
+"on": true,
+"password": "1234"
+}
+],
+"valet_reset null cu_loc": [
+"reset_valet_pin",
+{}
+],
+"valet_reset null fara_loc": [
+"reset_valet_pin",
+{}
+],
+"vent null cu_loc": [
+"window_control",
+{
+"command": "vent",
+"lat": 44.4,
+"lon": 26.1
+}
+],
+"vent null fara_loc": [
+"window_control",
+{
+"command": "vent",
+"lat": 0,
+"lon": 0
+}
+]
+},
+"vehicle_call": {
+"charge_limit \"x\"": "EROARE ValueError",
+"charge_limit 10": {
+"calls": [
+[
+"VIN123",
+"command/set_charge_limit",
+{
+"percent": 50
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"charge_limit 101": {
+"calls": [
+[
+"VIN123",
+"command/set_charge_limit",
+{
+"percent": 100
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"charge_limit 80": {
+"calls": [
+[
+"VIN123",
+"command/set_charge_limit",
+{
+"percent": 80
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"charge_schedule_add {\"days\": \"ALL\", \"end\": \"06:00\", \"end_on\": true, \"start\": \"23:00\"}": "EROARE ValueError",
+"charge_schedule_add {\"days\": \"WEEKDAYS\", \"id\": 5, \"one_time\": true, \"start\": \"01:00\"}": "EROARE ValueError",
+"charge_schedule_del {\"id\": 7}": {
+"calls": [
+[
+"VIN123",
+"command/remove_charge_schedule",
+{
+"id": 7
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"charge_schedule_del {}": "EROARE ValueError",
+"charge_start null": {
+"calls": [
+[
+"VIN123",
+"command/charge_start",
+{}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"charge_stop null": {
+"calls": [
+[
+"VIN123",
+"command/charge_stop",
+{}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"charging_amps {\"amps\": 0}": {
+"calls": [
+[
+"VIN123",
+"command/set_charging_amps",
+{
+"charging_amps": 1
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"charging_amps {\"amps\": 16}": {
+"calls": [
+[
+"VIN123",
+"command/set_charging_amps",
+{
+"charging_amps": 16
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"charging_amps {\"amps\": 99}": {
+"calls": [
+[
+"VIN123",
+"command/set_charging_amps",
+{
+"charging_amps": 48
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"climate_off null": {
+"calls": [
+[
+"VIN123",
+"command/auto_conditioning_stop",
+{}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"climate_on null": {
+"calls": [
+[
+"VIN123",
+"command/auto_conditioning_start",
+{}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"close_windows null": {
+"calls": [
+[
+"VIN123",
+"command/window_control",
+{
+"command": "close",
+"lat": 44.4,
+"lon": 26.1
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"cop {\"fan_only\": true, \"on\": true}": {
+"calls": [
+[
+"VIN123",
+"command/set_cabin_overheat_protection",
+{
+"fan_only": true,
+"on": true
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"cop {\"on\": false}": {
+"calls": [
+[
+"VIN123",
+"command/set_cabin_overheat_protection",
+{
+"fan_only": false,
+"on": false
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"cop_temp {\"level\": 1}": {
+"calls": [
+[
+"VIN123",
+"command/set_cop_temp",
+{
+"cop_temp": 1
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"cop_temp {\"level\": 5}": {
+"calls": [
+[
+"VIN123",
+"command/set_cop_temp",
+{
+"cop_temp": 2
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"defrost {\"on\": true}": {
+"calls": [
+[
+"VIN123",
+"command/set_preconditioning_max",
+{
+"manual_override": true,
+"on": true
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"defrost {}": {
+"calls": [
+[
+"VIN123",
+"command/set_preconditioning_max",
+{
+"manual_override": true,
+"on": false
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"flash null": {
+"calls": [
+[
+"VIN123",
+"command/flash_lights",
+{}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"frunk null": {
+"calls": [
+[
+"VIN123",
+"command/actuate_trunk",
+{
+"which_trunk": "front"
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"guest_off null": {
+"calls": [
+[
+"VIN123",
+"command/guest_mode",
+{
+"enable": false
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"guest_on null": {
+"calls": [
+[
+"VIN123",
+"command/guest_mode",
+{
+"enable": true
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"homelink null": {
+"calls": [
+[
+"VIN123",
+"command/trigger_homelink",
+{
+"lat": 44.4,
+"lon": 26.1
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"honk null": {
+"calls": [
+[
+"VIN123",
+"command/honk_horn",
+{}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"lock null": {
+"calls": [
+[
+"VIN123",
+"command/door_lock",
+{}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"nu_exista null": "EROARE ValueError",
+"port_close null": {
+"calls": [
+[
+"VIN123",
+"command/charge_port_door_close",
+{}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"port_open null": {
+"calls": [
+[
+"VIN123",
+"command/charge_port_door_open",
+{}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"precond_add {\"days\": \"ALL\", \"id\": 9, \"time\": \"07:00\"}": "EROARE ValueError",
+"precond_add {\"days\": \"WEEKEND\", \"time\": \"07:45\"}": "EROARE ValueError",
+"precond_del {\"id\": 3}": {
+"calls": [
+[
+"VIN123",
+"command/remove_precondition_schedule",
+{
+"id": 3
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"sched_charging {\"enable\": false, \"time\": \"00:00\"}": "EROARE ValueError",
+"sched_charging {\"enable\": true, \"time\": \"23:30\"}": "EROARE ValueError",
+"sched_charging {\"enable\": true, \"time\": \"25:00\"}": "EROARE ValueError",
+"sched_departure {\"enable\": false}": {
+"calls": [
+[
+"VIN123",
+"command/set_scheduled_departure",
+{
+"enable": false
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"sched_departure {\"enable\": true, \"end_offpeak\": \"06:00\", \"offpeak\": true, \"precond\": true, \"time\": \"07:30\", \"weekdays\": true}": "EROARE ValueError",
+"seat_heater {\"level\": 1, \"seat\": 3}": "EROARE ValueError",
+"seat_heater {\"level\": 2, \"seat\": 0}": {
+"calls": [
+[
+"VIN123",
+"command/remote_seat_heater_request",
+{
+"level": 2,
+"seat_position": 0
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"seat_heater {\"level\": 3, \"seat\": 4}": {
+"calls": [
+[
+"VIN123",
+"command/remote_seat_heater_request",
+{
+"level": 3,
+"seat_position": 4
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"seat_heater {\"level\": 9, \"seat\": 1}": {
+"calls": [
+[
+"VIN123",
+"command/remote_seat_heater_request",
+{
+"level": 3,
+"seat_position": 1
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"sentry_off null": {
+"calls": [
+[
+"VIN123",
+"command/set_sentry_mode",
+{
+"on": false
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"sentry_on null": {
+"calls": [
+[
+"VIN123",
+"command/set_sentry_mode",
+{
+"on": true
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"set_temps {\"driver\": 21, \"passenger\": 19}": {
+"calls": [
+[
+"VIN123",
+"command/set_temps",
+{
+"driver_temp": 21.0,
+"passenger_temp": 19.0
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"set_temps {\"driver\": 21.5}": {
+"calls": [
+[
+"VIN123",
+"command/set_temps",
+{
+"driver_temp": 21.5,
+"passenger_temp": 21.5
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"set_temps {\"driver\": 3}": {
+"calls": [
+[
+"VIN123",
+"command/set_temps",
+{
+"driver_temp": 15,
+"passenger_temp": 15
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"set_temps {}": "EROARE ValueError",
+"speed_limit_clear {\"pin\": \"4321\"}": {
+"calls": [
+[
+"VIN123",
+"command/speed_limit_clear_pin",
+{
+"pin": "4321"
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"speed_limit_off {\"pin\": \"4321\"}": {
+"calls": [
+[
+"VIN123",
+"command/speed_limit_deactivate",
+{
+"pin": "4321"
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"speed_limit_on {\"pin\": \"4321\"}": {
+"calls": [
+[
+"VIN123",
+"command/speed_limit_activate",
+{
+"pin": "4321"
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"speed_limit_on {}": "EROARE ValueError",
+"speed_limit_set {\"mph\": 10}": {
+"calls": [
+[
+"VIN123",
+"command/speed_limit_set_limit",
+{
+"limit_mph": 50
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"speed_limit_set {\"mph\": 65}": {
+"calls": [
+[
+"VIN123",
+"command/speed_limit_set_limit",
+{
+"limit_mph": 65
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"steering_heater {\"on\": true}": {
+"calls": [
+[
+"VIN123",
+"command/remote_steering_wheel_heater_request",
+{
+"on": true
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"steering_heater {}": {
+"calls": [
+[
+"VIN123",
+"command/remote_steering_wheel_heater_request",
+{
+"on": false
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"trunk null": {
+"calls": [
+[
+"VIN123",
+"command/actuate_trunk",
+{
+"which_trunk": "rear"
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"unlock null": {
+"calls": [
+[
+"VIN123",
+"command/door_unlock",
+{}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"valet_off {\"pin\": \"1234\"}": {
+"calls": [
+[
+"VIN123",
+"command/set_valet_mode",
+{
+"on": false,
+"password": "1234"
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"valet_on {\"pin\": \"12\"}": "EROARE ValueError",
+"valet_on {\"pin\": \"1234\"}": {
+"calls": [
+[
+"VIN123",
+"command/set_valet_mode",
+{
+"on": true,
+"password": "1234"
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"valet_reset null": {
+"calls": [
+[
+"VIN123",
+"command/reset_valet_pin",
+{}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+},
+"vent null": {
+"calls": [
+[
+"VIN123",
+"command/window_control",
+{
+"command": "vent",
+"lat": 44.4,
+"lon": 26.1
+}
+]
+],
+"result": {
+"code": 200,
+"ok": true,
+"reason": ""
+}
+}
+}
+}

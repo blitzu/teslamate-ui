@@ -132,7 +132,7 @@ def link_row(S, row, force=False):
 def autolink(S, car, force=False):
     """Asociaza toate incarcarile fara statie. Intoarce [(id, data, statie, furnizor, distanta m)] pentru ce s-a asociat."""
     out = []
-    for r in S.decorate(S._charges_rows(car, 5000, 0)):
+    for r in S.charges(car, 5000, 0, budget=0):
         s = link_row(S, r, force)
         if s:
             out.append((r['id'], str(r['start_date'])[:10], s['name'], s.get('provider'), s['dist']))
@@ -161,6 +161,13 @@ def backfill_once(S):
     S.OWN.kv_set(BACKFILL_KEY, dict(at=time.strftime('%Y-%m-%dT%H:%M:%S'), linked=n))
     S.log('statii: %d incarcari existente asociate cu statia lor (o singura data)' % n, flush=True)
     return True
+
+
+# --- dependente (tools/gen_needs.py) ---
+NEEDS = ('CURRENCY', 'CUR_CODES', 'DBDown', 'NotFound', 'OWN', 'STATION_SOURCE', '_charges_rows', '_get_text', 'charges', 'fx_rate', 'has_cars',
+    'log', 'meta_load', 'meta_update', 'provider_auto', 'q', 'route',)
+PROVIDES = ('STATION_LINK',)
+# --- /dependente ---
 
 
 def init(S):

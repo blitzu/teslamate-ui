@@ -29,6 +29,12 @@ def truthy(v):
     return str(v).strip().lower() in ('1', 'true', 'yes', 'on')
 
 
+# --- dependente (tools/gen_needs.py) ---
+NEEDS = ('APP_VERSION', 'AUTH', 'DATA_DIR', 'INET_LOOPS', 'INET_TLS', 'PUBLIC', '_get_text', 'cget', 'log', 'public_restart', 'route',)
+PROVIDES = ('INET', 'INET_TLS',)
+# --- /dependente ---
+
+
 def init(S):
     base = os.path.join(S.DATA_DIR, 'tls')
 

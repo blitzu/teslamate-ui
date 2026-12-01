@@ -114,6 +114,12 @@ def countries_at(lat, lon):
     return [cc for cc, (a, b, c, d) in COUNTRIES.items() if a <= lat <= b and c <= lon <= d]
 
 
+# --- dependente (tools/gen_needs.py) ---
+NEEDS = ('APP_VERSION', 'DATA_DIR', 'cget', 'log', 'provider_auto',)
+PROVIDES = ('STATION_SOURCE',)
+# --- /dependente ---
+
+
 def init(S):
     class Amp:
         def __init__(self):

@@ -20,7 +20,7 @@ jobs:
       - name: Install dependencies (the same pins as the Dockerfile)
         run: pip install -r requirements.txt
       - name: Python syntax
-        run: python -m compileall -q server.py importer.py features tools updater
+        run: python -m compileall -q server.py importer.py core features tools updater
       - name: JavaScript syntax
         run: for f in static/*.js; do node --check "$f"; done
       - name: Shell scripts and compose file

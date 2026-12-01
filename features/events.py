@@ -6,6 +6,12 @@ WATCH = ('state', 'sentry_mode', 'plugged_in', 'charging_state', 'windows_open',
 KEEP_DAYS = 400
 
 
+# --- dependente (tools/gen_needs.py) ---
+NEEDS = ('AUDIT_HOOKS', 'BG_TASKS', 'MQTT_HOOKS', 'OWN', 'route',)
+PROVIDES = ()
+# --- /dependente ---
+
+
 def init(S):
     S.OWN.migrate('events', [
         'create table events (id integer primary key, ts real not null, car integer not null, key text not null, old text, new text)',

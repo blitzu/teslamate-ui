@@ -82,6 +82,12 @@ def summary(S, car):
     return dict(idles=idl, health=hl, alerts=al, drives=dr, charges=ch, any=bool((idl.get('n') or 0) + (hl.get('n') or 0) + (al.get('n') or 0) + (dr.get('n') or 0)))
 
 
+# --- dependente (tools/gen_needs.py) ---
+NEEDS = ('OWN', 'TAGS', 'route',)
+PROVIDES = ('tessie_has_data', 'tessie_purge', 'tessie_save',)
+# --- /dependente ---
+
+
 def init(S):
     S.OWN.migrate('tessie_data', STEPS)
     cache = dict(t=0.0, v=False)

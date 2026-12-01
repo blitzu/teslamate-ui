@@ -93,6 +93,13 @@ def warm(S, pause=0.2):
     return n
 
 
+# --- dependente (tools/gen_needs.py) ---
+NEEDS = ('BG_TASKS', 'DEMO', 'DEMO_ONLY', 'HA', 'LOCAL_TZ', '_charges_rows', 'charges', 'decorate', 'drives', 'fuel_book', 'fuel_conf',
+    'fuel_lookup', 'ha_ok', 'has_cars', 'log', 'q', 'real_cost',)
+PROVIDES = ('DRIVECOST',)
+# --- /dependente ---
+
+
 def init(S):
     class DriveCost:
         cache = {}
@@ -106,14 +113,7 @@ def init(S):
                 ch = S.decorate([dict(c) for c in S.DEMO['charges']])
                 dr = S.DEMO['drives']
             else:
-                ch = S._charges_rows(car, 5000, 0)
-                if S.ha_ok() and S.HA['grid']:
-                    for r in ch:
-                        try:
-                            r['cost_real'] = S.real_cost(r, False)[0]          # doar din cache: nicio interogare noua in HA aici
-                        except Exception:  # noqa
-                            pass
-                ch = S.decorate(ch)
+                ch = S.charges(car, 5000, 0, budget=0)             # acelasi lant de cost ca in liste; doar din cache: nicio interogare noua in HA aici
                 dr = S.drives(car, 100000, 0)
             val = simulate(ch, dr)
             self.cache[k] = (time.time(), val)

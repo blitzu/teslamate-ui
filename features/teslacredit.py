@@ -74,6 +74,12 @@ def match(sessions, start, kwh=None):
     return s, share
 
 
+# --- dependente (tools/gen_needs.py) ---
+NEEDS = ('BG_TASKS', 'CURRENCY', 'CUR_CODES', 'FL', 'OWN', 'PROV_CACHE', 'access_token', 'fleet_status', 'fx_rate', 'http', 'log', 'q', 'route',)
+PROVIDES = ('TESLA',)
+# --- /dependente ---
+
+
 def init(S):
     S.OWN.migrate('teslacredit', ['create table tesla_sessions (sid integer primary key, car integer, start text, stop text, site text, country text, credit_km real, kwh real, rate real, cur text, '
                                   'net_due real, total_due real, paid integer, ts real)'])

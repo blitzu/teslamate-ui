@@ -24,10 +24,10 @@ PAGES.journey = {
     await lfLoadTags();
     const [m, v] = jmod(arg), f = lfGet('drives');
     const rg = m === 'range' ? v.split('..') : ['', ''];
-    const head = `<a class="back" href="#/drives">‹ ${X('Curse', 'Drives')}</a><div class="top"><h1>${X('Vedere de ansamblu', 'Journey overview')}</h1><small>${X('Traseul, încărcările și opririle pe hartă: pentru o călătorie, un interval, curse alese sau un tag.', 'The route, charges and stops on a map: for a trip, a date range, picked drives or a tag.')}</small></div>
+    const head = `<div class="top"><h1>${X('Vedere de ansamblu', 'Journey overview')}</h1><small>${X('Traseul, încărcările și opririle pe hartă: pentru o călătorie, un interval, curse alese sau un tag.', 'The route, charges and stops on a map: for a trip, a date range, picked drives or a tag.')}</small></div>
       <div class="card cfg"><div class="addf"><label>${X('De la', 'From')}<input type="date" id="jr_from" value="${esc(rg[0])}"></label><label>${X('Până la', 'To')}<input type="date" id="jr_to" value="${esc(rg[1])}"></label>
       ${LF_TAGS.length ? `<label>${X('sau tag', 'or tag')}<select id="jr_tag"><option value="">—</option>${LF_TAGS.map((t) => `<option value="${esc(t.name)}" ${m === 'tag' && v === t.name ? 'selected' : ''}>${esc(t.name)} (${t.n})</option>`).join('')}</select></label>` : ''}</div>
-      <div class="links"><a href="#" id="jr_go">${X('Arată pe hartă', 'Show on map')}</a></div></div>`;
+      <div class="links"><button type="button" id="jr_go">${X('Arată pe hartă', 'Show on map')}</button></div></div>`;
     let d;
     try { d = await api('/api/journey?car=' + car + jQuery(arg)); } catch (e) { return head + `<div class="empty">${X('Nu pot încărca datele.', 'Cannot load the data.')}</div>`; }
     if (!d.drives.length && !d.charges.length) return head + `<div class="empty">${X('Nicio cursă pentru această alegere.', 'No drives for this choice.')}</div>`;
@@ -76,7 +76,7 @@ PAGES.journey = {
 /* ---------- selectie in liste + tag-uri ---------- */
 const SEL = { on: false, kind: '', ids: new Set() };
 function selKind(k) { return k === 'drives' ? 'drive' : 'charge'; }
-function lfSelBar(k) { return `<div class="links" style="margin:10px 2px"><a href="#" id="lf_sel">${SEL.on && SEL.kind === k ? '✕ ' + X('Ieși din selecție', 'Leave selection') : '☑ ' + X('Selectează', 'Select')}</a>${k === 'drives' ? `<a href="#/journey/filter">🗺 ${X('Vezi perioada pe hartă', 'Show the period on the map')}</a>` : ''}</div>`; }
+function lfSelBar(k) { return `<div class="links" style="margin:10px 2px"><button type="button" id="lf_sel">${SEL.on && SEL.kind === k ? '✕ ' + X('Ieși din selecție', 'Leave selection') : '☑ ' + X('Selectează', 'Select')}</button>${k === 'drives' ? `<a href="#/journey/filter">🗺 ${X('Vezi perioada pe hartă', 'Show the period on the map')}</a>` : ''}</div>`; }
 function lfSelBind(k) {
   const tg = $('#lf_sel');
   if (tg) tg.onclick = (e) => { e.preventDefault(); if (SEL.on && SEL.kind === k) { SEL.on = false; SEL.ids.clear(); } else { SEL.on = true; SEL.kind = k; SEL.ids.clear(); } selDraw(k); };
@@ -92,9 +92,9 @@ function selBar(k) {
   if (!SEL.on || SEL.kind !== k) { if (b) b.remove(); return; }
   if (!b) { b = document.createElement('div'); b.id = 'selbar'; document.body.appendChild(b); }
   const n = SEL.ids.size, ids = [...SEL.ids], typed = ($('#sb_tag') || {}).value || '';
-  b.innerHTML = `<div class="row"><b>${n} ${X('selectate', 'selected')}</b><div class="sp"></div>${k === 'drives' ? `<a href="#/journey/ids:${ids.join(',')}" class="${n ? '' : 'off'}" id="sb_map">🗺 ${X('Hartă', 'Map')}</a>` : ''}<a href="#" id="sb_all">${X('Toate de pe pagină', 'All on page')}</a></div>
+  b.innerHTML = `<div class="row"><b>${n} ${X('selectate', 'selected')}</b><div class="sp"></div>${k === 'drives' ? `<a href="#/journey/ids:${ids.join(',')}" class="${n ? '' : 'off'}" id="sb_map">🗺 ${X('Hartă', 'Map')}</a>` : ''}<button type="button" class="lnk" id="sb_all">${X('Toate de pe pagină', 'All on page')}</button></div>
     <div class="addf" style="margin-top:8px"><label>${X('Tag', 'Tag')}<input id="sb_tag" list="sb_tags" maxlength="30" placeholder="${X('ex. Vacanță Grecia', 'e.g. Greece trip')}"><datalist id="sb_tags">${LF_TAGS.map((t) => `<option value="${esc(t.name)}">`).join('')}</datalist></label></div>
-    <div class="links" style="margin-top:8px"><a href="#" id="sb_add">${X('Adaugă tag', 'Add tag')}</a><a href="#" id="sb_rem">${X('Scoate tag', 'Remove tag')}</a></div><div class="toast" id="sb_msg" style="display:none"></div>`;
+    <div class="links" style="margin-top:8px"><button type="button" id="sb_add">${X('Adaugă tag', 'Add tag')}</button><button type="button" id="sb_rem">${X('Scoate tag', 'Remove tag')}</button></div><div class="toast" id="sb_msg" style="display:none"></div>`;
   if (typed) $('#sb_tag').value = typed;                                          // tag-ul scris nu se pierde cand alegi alt element
   const map_ = $('#sb_map'); if (map_) map_.onclick = (e) => { if (!n) e.preventDefault(); };
   $('#sb_all').onclick = (e) => { e.preventDefault(); document.querySelectorAll('.item[data-id]').forEach((a) => { SEL.ids.add(+a.dataset.id); a.classList.add('picked'); }); selBar(k); };
@@ -112,9 +112,9 @@ window.addEventListener('hashchange', () => { const b = $('#selbar'); if (b) b.r
 
 /* tag-urile unei curse / incarcari, pe pagina ei */
 function tagsCard(kind, id, tags) {
-  return `<h2>${X('Tag-uri', 'Tags')}</h2><div class="card"><div class="tgrow">${(tags || []).map((t) => `<span class="tg big">${esc(t)} <a href="#" data-tgdel="${esc(t)}" aria-label="${X('șterge', 'remove')}">✕</a></span>`).join('') || `<span class="mut" style="font-size:13px">${X('Fără tag-uri.', 'No tags.')}</span>`}</div>
+  return `<h2>${X('Tag-uri', 'Tags')}</h2><div class="card"><div class="tgrow">${(tags || []).map((t) => `<span class="tg big">${esc(t)} <button type="button" class="lnk" data-tgdel="${esc(t)}" aria-label="${X('șterge', 'remove')}">✕</button></span>`).join('') || `<span class="mut" style="font-size:13px">${X('Fără tag-uri.', 'No tags.')}</span>`}</div>
     <div class="addf" style="margin-top:8px"><label>${X('Adaugă', 'Add')}<input id="tg_new" list="tg_all" maxlength="30" placeholder="${X('ex. Vacanță Grecia', 'e.g. Greece trip')}"><datalist id="tg_all">${LF_TAGS.map((t) => `<option value="${esc(t.name)}">`).join('')}</datalist></label></div>
-    <div class="links"><a href="#" id="tg_add">${X('Adaugă tag', 'Add tag')}</a></div><div class="toast" id="tg_msg" style="display:none"></div></div>`;
+    <div class="links"><button type="button" id="tg_add">${X('Adaugă tag', 'Add tag')}</button></div><div class="toast" id="tg_msg" style="display:none"></div></div>`;
 }
 function tagsBind(kind, id) {
   const say = (t, c) => { const m = $('#tg_msg'); if (m) { m.style.display = ''; m.textContent = t; m.className = 'toast ' + c; } };

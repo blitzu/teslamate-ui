@@ -52,6 +52,12 @@ def norm_pressure(bar, temp_c):
     return (bar + 1.013) * 293.15 / (temp_c + 273.15) - 1.013
 
 
+# --- dependente (tools/gen_needs.py) ---
+NEEDS = ('ALERTS', 'BG_TASKS', 'DBDown', 'KIND_ROUTE', 'LIVE', 'LOCAL_TZ', 'NotFound', 'OWN', 'has_cars', 'log', 'notify', 'q', 'route',)
+PROVIDES = ('features_service_due',)
+# --- /dependente ---
+
+
 def init(S):
     S.OWN.migrate('service', [
         'create table maint_items (id integer primary key, name text not null, interval_km integer, interval_months integer, last_date text, last_km real, notes text, notified_at real, notified_state text)',
