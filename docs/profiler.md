@@ -26,6 +26,10 @@ python3 tools/telemetry_forwarder.py        # run it as a systemd service
 
 Put the same secret in the app's `.env.profiler` (`INGEST_TOKEN='<random secret>'`, see `.env.profiler.example`), then `docker compose up -d`.
 
+## Battery temperature on the Car page
+
+The same feed shows the battery temperature outside Profiler sessions. Add `ModuleTempMin` and `ModuleTempMax` to the car's **permanent** telemetry configuration (for example with `"interval_seconds": 60`), next to the fields you already stream. The car sends them only while it is connected and only when they change; the app keeps the last value across restarts. Tesla may bill telemetry signals.
+
 ## Demo
 
 On the public demo the Profiler runs a simulation with fictional values.

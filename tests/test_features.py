@@ -989,6 +989,26 @@ class TelemetryLiveTests(Isolated):
         S.vin_for = lambda car: 'VIN123'
         self.applied = []
         S.live_apply = lambda car, key, val: (self.applied.append((key, val)), S.LIVE[car].__setitem__(key, val))
+        S.BTEMP.clear()
+        self.sent = []
+        S.broadcast = self.sent.append
+
+    def test_battery_temperature_is_kept_saved_and_sent_to_the_app(self):
+        S.pf_ingest([dict(data=dict(Vin='VIN123', ModuleTempMin=dict(doubleValue=17.5), ModuleTempMax='21.04'))])
+        t = S.BTEMP[1]
+        self.assertEqual((t['min'], t['max']), (17.5, 21.0))
+        self.assertGreater(t['at'], 0)
+        self.assertEqual(self.sent[-1], dict(car=1, k='batt_temp', v=t))
+        S.pf_ingest([dict(data=dict(Vin='VIN123', ModuleTempMax=22))])                     # masina trimite doar ce s-a schimbat: minimul ramane
+        self.assertEqual((S.BTEMP[1]['min'], S.BTEMP[1]['max']), (17.5, 22.0))
+        from core.files import jload
+        self.assertEqual(jload(S.DATA_DIR + '/battery_temp.json', {})['1']['max'], 22.0)
+
+    def test_invalid_battery_temperature_is_ignored(self):
+        for bad in ('<invalid>', True, 900, float('nan'), dict(invalid=True)):
+            S.pf_ingest([dict(data=dict(Vin='VIN123', ModuleTempMin=bad))])
+        self.assertEqual(S.BTEMP, {})
+        self.assertEqual(self.sent, [])
 
     def test_doors_frunk_trunk_and_lock_from_the_car(self):
         S.pf_ingest([dict(data=dict(Vin='VIN123', DoorState=dict(doorValue=dict(DriverFront=False, DriverRear=False, PassengerFront=False, PassengerRear=False, TrunkFront=True, TrunkRear=False)), Locked=dict(booleanValue=True)))])

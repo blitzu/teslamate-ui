@@ -3,6 +3,11 @@
 All notable changes are listed here, newest first. Versions follow [Semantic Versioning](https://semver.org): *major* = breaking change, *minor* = new features, *patch* = fixes.
 Each version below becomes the text of its GitHub release and is shown in the app (Settings → Version & updates).
 
+## 2.1.0 - 2026-12-08
+
+### New features
+- **Battery temperature on the Car page.** Under the charge bar: "Battery 18–21 °C" (the coldest and the warmest battery module), with the age of the reading when the car has not sent a new one for 15 minutes. TeslaMate does not record it: it comes from Tesla Fleet Telemetry, so it appears only if your car's telemetry configuration includes the `ModuleTempMin` and `ModuleTempMax` fields and its records reach the app (the same feed the Profiler uses). The last value is kept across restarts.
+
 ## 2.0.1 - 2026-12-01
 
 Behind-the-scenes release: no change in what the app shows or computes (the figures were compared before and after on real data), a bit faster database access.

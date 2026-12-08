@@ -545,6 +545,8 @@ def api_state():
             if any(lv.get('tpms_pressure_' + k) is not None for k in ('fl', 'fr', 'rl', 'rr')):
                 TPMS_NONE.pop(c['id'], None)
             c['tpms'] = 'none' if c['id'] in TPMS_NONE and lv.get('tpms_pressure_fl') is None else 'ok'
+            if c['id'] in BTEMP:                                        # temperatura bateriei din Fleet Telemetry (features/profiler.py)
+                lv = dict(lv, batt_temp=BTEMP[c['id']])
             try:
                 c['sleep'] = sleep_info(c['id'])
             except Exception:

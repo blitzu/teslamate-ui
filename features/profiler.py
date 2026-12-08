@@ -80,6 +80,30 @@ def pf_norm(v):
 
 TEL_VIN_CAR = {}                                                   # VIN -> id masina (retinut: nu interogam baza la fiecare inregistrare)
 TEL_WINDOWS = {}                                                  # (masina, camp) -> inchis? (pentru "un geam e deschis" = oricare dintre cele 4)
+BTEMP = {}                      # masina -> dict(min, max, at): ultima temperatura a modulelor bateriei primita prin telemetrie (TeslaMate nu o are)
+BTFILE = ''                     # se stabileste in init(): DATA_DIR + '/battery_temp.json' (ultima valoare ramane si dupa repornire)
+
+
+def tel_temps(car, updates):
+    """ModuleTempMin / ModuleTempMax (°C) -> BTEMP + aplicatie. Masina le trimite doar cand se schimba, deci `at` = momentul ultimei citiri primite."""
+    new = {}
+    for k, v in updates:
+        if k not in ('ModuleTempMin', 'ModuleTempMax') or isinstance(v, bool):
+            continue
+        try:
+            x = float(v)
+        except (TypeError, ValueError):                           # "<invalid>" cand masina nu are inca valoarea
+            continue
+        if -50 <= x <= 100:                                       # respinge si NaN / valori imposibile
+            new['min' if k == 'ModuleTempMin' else 'max'] = round(x, 1)
+    if not new:
+        return
+    BTEMP[car] = dict(BTEMP.get(car, {}), **new, at=int(time.time()))
+    try:
+        jsave(BTFILE, {str(c): v for c, v in BTEMP.items()})
+    except Exception as e:  # noqa
+        log('temperatura bateriei, salvare:', e, flush=True)
+    ctx.broadcast({'car': car, 'k': 'batt_temp', 'v': BTEMP[car]})
 
 
 def tel_live(vin, updates):
@@ -92,6 +116,7 @@ def tel_live(vin, updates):
             return
         if vin:
             TEL_VIN_CAR[vin] = car
+    tel_temps(car, updates)
     norm = lambda s: str(s).lower().replace('_', '')
     for k, v in updates:
         if k == 'Locked' and isinstance(v, bool):
@@ -114,7 +139,7 @@ def tel_live(vin, updates):
                 ctx.live_apply(car, 'windows_open', not all(TEL_WINDOWS[(car, w)] for w in ('FdWindow', 'FpWindow', 'RdWindow', 'RpWindow')))
 
 
-TEL_LIVE_FIELDS = ('DoorState', 'Locked', 'FdWindow', 'FpWindow', 'RdWindow', 'RpWindow')
+TEL_LIVE_FIELDS = ('DoorState', 'Locked', 'FdWindow', 'FpWindow', 'RdWindow', 'RpWindow', 'ModuleTempMin', 'ModuleTempMax')
 
 
 def pf_ingest(records):
@@ -362,12 +387,12 @@ def pf_csv():
     return out.getvalue()
 
 
-EXPORTS = ['MILES', 'PF', 'PFILE', 'PF_ALL', 'PF_CATS', 'PF_EXCLUDE', 'PF_META', 'PF_PROFILES', 'TEL_LIVE_FIELDS', 'TEL_VIN_CAR', 'TEL_WINDOWS', 'pf_broadcast', 'pf_cat', 'pf_cfg_get', 'pf_cfg_post', 'pf_csv', 'pf_fields', 'pf_ingest', 'pf_norm', 'pf_post_safe', 'pf_session_load', 'pf_session_save', 'pf_simulate', 'pf_start', 'pf_status', 'pf_stop', 'pf_unit', 'pf_watch', 'tel_live']
+EXPORTS = ['BTEMP', 'MILES', 'PF', 'PFILE', 'PF_ALL', 'PF_CATS', 'PF_EXCLUDE', 'PF_META', 'PF_PROFILES', 'TEL_LIVE_FIELDS', 'TEL_VIN_CAR', 'TEL_WINDOWS', 'pf_broadcast', 'pf_cat', 'pf_cfg_get', 'pf_cfg_post', 'pf_csv', 'pf_fields', 'pf_ingest', 'pf_norm', 'pf_post_safe', 'pf_session_load', 'pf_session_save', 'pf_simulate', 'pf_start', 'pf_status', 'pf_stop', 'pf_unit', 'pf_watch', 'tel_live']
 
 
 # --- dependente (tools/gen_needs.py) ---
-NEEDS = ('DATA_DIR', 'DEMO_ONLY', 'FL', 'LIVE', 'access_token', 'has_cars', 'http', 'live_apply', 'proxy_ctx', 'run_command', 'vehicle_call',
-    'vin_for',)
+NEEDS = ('DATA_DIR', 'DEMO_ONLY', 'FL', 'LIVE', 'access_token', 'broadcast', 'has_cars', 'http', 'live_apply', 'proxy_ctx', 'run_command',
+    'vehicle_call', 'vin_for',)
 PROVIDES = ()
 # --- /dependente ---
 
@@ -375,8 +400,11 @@ PROVIDES = ()
 def init(ctx_):
     global ctx
     ctx = ctx_
-    global PFILE
+    global PFILE, BTFILE
     PFILE = ctx.DATA_DIR + '/profiler.json'
+    BTFILE = ctx.DATA_DIR + '/battery_temp.json'
+    BTEMP.clear()
+    BTEMP.update({int(k): v for k, v in (jload(BTFILE, {}) or {}).items() if str(k).isdigit() and isinstance(v, dict)})
     for n in EXPORTS:
         setattr(ctx, n, globals()[n])
     pf_session_load()

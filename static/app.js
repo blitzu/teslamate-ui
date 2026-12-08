@@ -91,6 +91,13 @@ const api = async (p) => {
 };
 const stat = (l, v, u = '') => `<div class="st"><i>${l}</i><b>${v}${u ? '<small>' + u + '</small>' : ''}</b></div>`;
 const socCls = (s) => s < 20 ? 'low' : s < 45 ? 'mid' : '';
+// Temperatura modulelor bateriei (Fleet Telemetry): "Baterie 18–21 °C"; masina o trimite doar cand se schimba, deci o citire mai veche de 15 min isi arata vechimea.
+function battTemp(t) {
+  const v = [t?.min, t?.max].filter((x) => x != null).map((x) => nf(x));
+  if (!v.length) return '';
+  const old = t.at && Date.now() / 1000 - t.at > 900 ? ' (' + ago(new Date(t.at * 1000)) + ')' : '';
+  return tr('Baterie') + ' ' + [...new Set(v)].join('–') + ' °C' + old;
+}
 
 /* ---------- charts ---------- */
 function line(pts, o = {}) {
@@ -243,7 +250,7 @@ ${driving && typeof liveDriveBanner === 'function' ? liveDriveBanner(L) : ''}
   ${c.tpms === 'none' ? `<div class="tpn">🛞 ${X('Fără senzori de presiune (TPMS indirect): mașina nu raportează presiunea anvelopelor.', 'No pressure sensors (indirect TPMS): the car does not report tyre pressure.')}</div>` : `<div class="tpr ${c.image === '/car.png' && !v34 ? 'hide' : ''}">${['fl', 'fr', 'rl', 'rr'].map((k, i) => { const v = L['tpms_pressure_' + k]; return `<span class="${v != null && v < 2.5 ? 'low' : ''}"><i>${['Față stânga', 'Față dreapta', 'Spate stânga', 'Spate dreapta'][i]}</i><b>${v == null ? '—' : nf(v, 1)}</b> bar</span>`; }).join('')}</div>`}
   <div class="row" style="align-items:flex-end;margin-top:4px"><div class="pct">${nf(soc)}<small>%</small></div><div class="rng"><b>${nf(range)}</b> km autonomie</div></div>
   <div class="bar"><div class="fill ${socCls(soc)} ${charging ? 'chg' : ''}" style="width:${Math.max(0, Math.min(100, soc || 0))}%"></div>${lim ? `<div class="lim" style="left:calc(${Math.min(100, lim)}% - 1px)"></div>` : ''}</div>
-  <div class="sub"><span>${charging ? tr('Se încarcă') + (L.charger_power ? ' · ' + nf(L.charger_power, 1) + ' kW' : '') : ''}</span><span>${lim ? tr('Limită ') + nf(lim) + '%' : ''}</span></div>
+  <div class="sub"><span>${[charging ? tr('Se încarcă') + (L.charger_power ? ' · ' + nf(L.charger_power, 1) + ' kW' : '') : '', battTemp(L.batt_temp)].filter(Boolean).join(' · ')}</span><span>${lim ? tr('Limită ') + nf(lim) + '%' : ''}</span></div>
   <div class="chips">${chips}</div>
   ${sleepBlock(c)}
 </div>
