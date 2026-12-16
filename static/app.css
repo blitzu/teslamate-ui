@@ -1,7 +1,7 @@
 /* Sistemul de design: TOATE culorile, razele si dimensiunile comune stau aici; componentele noi folosesc doar aceste variabile.
    Culori: suprafete (--bg, --card, --card2, --surface-lo/hi pentru fundaluri translucide), text (--tx, --mut), accent (--mint, --gold, --red, --blue), grafice (--c-*).
    Dimensiuni: --r (raza cardurilor), --tabbar-h / --subnav-h (navigarea), --target (tinta de atingere, 44px pe ecrane tactile). */
-:root{--bg:#0b0d10;--card:#14181d;--card2:#1a1f26;--line:#ffffff12;--tx:#eceff3;--mut:#8f99a4;--mint:#6fd6b8;--gold:#d9ba80;--red:#ef7a7a;--blue:#7aa8ff;--r:22px;
+:root{color-scheme:dark;--bg:#0b0d10;--card:#14181d;--card2:#1a1f26;--line:#ffffff12;--tx:#eceff3;--mut:#8f99a4;--mint:#6fd6b8;--gold:#d9ba80;--red:#ef7a7a;--blue:#7aa8ff;--r:22px;
   --surface-lo:#ffffff08;--surface-hi:#ffffff14;--focus:var(--mint);--target:32px;
   --c-home:var(--mint);--c-other:#8fd3ff;--c-drive:#8fd3ff;--c-parked:#ffb15c;--c-rest:var(--mut)}
 @media(pointer:coarse){:root{--target:44px}}

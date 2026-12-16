@@ -74,22 +74,35 @@ def credit_km(p, km, kwh):
     return km if km and km > 0 else None
 
 
-def adjust(p, list_cost=None, km=None, voucher=0.0, kwh=None, tesla=None):
+def by_tesla(p, tesla):
+    """Kilometrii se iau din istoricul Tesla: cand ai ales asa pe pachet, sau cand Tesla a mai cerut bani (creditul nu a acoperit tot, deci datele ei sunt cele corecte)."""
+    return bool(tesla) and (p.get('source') == 'tesla' or (tesla.get('due') or 0) > 0)
+
+
+def adjust(p, list_cost=None, km=None, voucher=0.0, kwh=None, tesla=None, limit=None):
     """Costul real dupa credit (sau None daca lipseste ce trebuie), ca (cost, de_la_credit): bani => din costul de lista, km => din kilometrii adaugati.
     Taxa de conectare a pachetului (pe sesiune) se adauga la fiecare incarcare: la creditul in bani se plateste din credit (se aduna la pretul de lista) sau separat, in bani;
     la creditul in km se plateste mereu separat. de_la_credit = cat din pretul de lista a trecut prin credit. Voucherele (bani gratis) se scad primele din ce trece prin credit."""
     fee = p.get('fee') or 0
     if p['kind'] == 'km':
-        if p.get('source') == 'tesla' and tesla:                             # kilometrii exacti din istoricul Tesla (+ ce s-a platit in plus, daca creditul nu a acoperit tot)
+        if by_tesla(p, tesla):                                               # kilometrii exacti din istoricul Tesla (+ ce s-a platit in plus, daca creditul nu a acoperit tot)
             k = tesla['credit_km'] * tesla['share']
-            return (round(k * rate(p) + fee + (tesla.get('net_due') or 0), 2), k) if k > 0 else None
+            return (round(k * rate(p) + fee + (tesla.get('due') or 0), 2), k) if k > 0 else None
         k = credit_km(p, km, kwh)
-        return (round(k * rate(p) + fee, 2), k) if k and k > 0 else None
+        if not k or k <= 0:
+            return None
+        if limit is not None and limit < k - 0.01:                           # creditul s-a terminat pe parcurs: restul sesiunii la pret de lista (daca il stim)
+            if list_cost is None or limit <= 0:
+                return None
+            return round(limit * rate(p) + fee + list_cost * (1 - limit / k), 2), limit
+        return round(k * rate(p) + fee, 2), k
     if list_cost is None:
         return None
     fic = p.get('fee_in_credit', 1)
     through = list_cost + (fee if fic else 0)
-    return round(max(0.0, through - voucher) * rate(p) + (0 if fic else fee), 2), round(through, 2)
+    due = max(0.0, through - voucher)
+    covered = due if limit is None else max(0.0, min(due, limit))            # peste ce a mai ramas in pachet se plateste pretul intreg
+    return round(covered * rate(p) + (due - covered) + (0 if fic else fee), 2), round(through, 2)
 
 
 def range_km(r):
@@ -123,6 +136,8 @@ def basis(r, e):
     manual = e.get('cost')
     if manual is None:
         return True, r.get('cost_eff')
+    if e.get('voucher') is not None:
+        return True, float(manual)                                           # ai scris si voucherul: suma e pretul intreg de pe bon
     if t and kwh and abs(float(manual) - round(float(t['price']) * float(kwh), 2)) <= 0.011:
         return True, float(manual)                                           # costul vine din tariful statiei: e pret de lista
     return False, None
@@ -130,19 +145,27 @@ def basis(r, e):
 
 def allocate(packs, items):
     """Voucherele (bani gratis) se scad primele din incarcari, de la cel mai vechi la cel mai nou, in ordinea cronologica a incarcarilor.
-    items = [{id, provider, start, base}] doar pentru incarcarile la care se aplica creditul. Intoarce ({id_incarcare: cat acopera voucherele}, {id_voucher: {n, used}})."""
+    items = [{id, provider, start, base, fixed}] doar pentru incarcarile la care se aplica creditul. fixed = voucherul scris de tine la incarcare: se rezerva primul, exact atat.
+    Intoarce ({id_incarcare: cat acopera voucherele}, {id_voucher: {n, used}})."""
     vouchers = sorted([p for p in packs if p['kind'] == 'voucher'], key=lambda p: (p.get('since') or '', p['id']))
     left = {v['id']: float(v['amount']) for v in vouchers}
     per, per_v = {}, {v['id']: dict(n=0, used=0.0) for v in vouchers}
-    if not vouchers:
+    fixed = {x['id'] for x in items if x.get('fixed') is not None}
+    if not vouchers and not fixed:
         return per, per_v
-    for it in sorted(items, key=lambda x: (str(x['start']), x['id'])):
-        if it.get('base') is None:
+    for it in sorted(items, key=lambda x: (x['id'] not in fixed, str(x['start']), x['id'])):
+        mine = it['id'] in fixed
+        if it.get('base') is None and not mine:
             continue
         p = pick(packs, it['provider'], it['start'])
         if p and p['kind'] == 'km':
             continue                                                       # voucherele sunt in bani, nu in km
-        need = float(it['base']) + ((p.get('fee') or 0) if p and p.get('fee_in_credit', 1) else 0)
+        if mine:
+            need = float(it['fixed'])
+            if need:
+                per[it['id']] = need                                       # reducerea e cea scrisa, chiar daca voucherul nu e trecut la pachete
+        else:
+            need = float(it['base']) + ((p.get('fee') or 0) if p and p.get('fee_in_credit', 1) else 0)
         prov, day = str(it['provider'] or '').strip().casefold(), str(it['start'])[:10]
         for v in vouchers:
             if need <= 0.004:
@@ -152,15 +175,44 @@ def allocate(packs, items):
             take = min(left[v['id']], need)
             left[v['id']] -= take
             need -= take
-            per[it['id']] = per.get(it['id'], 0.0) + take
+            if not mine:
+                per[it['id']] = per.get(it['id'], 0.0) + take
             per_v[v['id']]['n'] += 1
             per_v[v['id']]['used'] += take
     return per, per_v
 
 
-def adjust_row(packs, r, e, voucher=0.0, tesla=None):
+def drain(packs, items):
+    """Consumul pachetelor in ordinea incarcarilor: {id_incarcare: (id_pachet, cat ia din credit)}; (None, 0) = furnizorul avea pachet(e), dar creditul s-a terminat.
+    items = [{id, provider, start, base, voucher, km, kwh, tesla}]; base None = cost scris de tine (consuma doar kilometri, nu bani din credit)."""
+    paid_packs = [p for p in packs if p['kind'] != 'voucher']
+    left = {p['id']: float(p['amount']) for p in paid_packs}
+    out = {}
+    for it in sorted(items, key=lambda x: (str(x['start']), x['id'])):
+        p = pick([q for q in paid_packs if left[q['id']] > 0.004], it['provider'], it['start'])
+        if not p:
+            if pick(paid_packs, it['provider'], it['start']):
+                out[it['id']] = (None, 0.0)
+            continue
+        if p['kind'] == 'km':
+            t = it.get('tesla')
+            need = t['credit_km'] * t['share'] if by_tesla(p, t) else credit_km(p, it.get('km'), it.get('kwh')) or 0.0
+        elif it.get('base') is None:
+            continue
+        else:
+            need = it['base'] + ((p.get('fee') or 0) if p.get('fee_in_credit', 1) else 0) - (it.get('voucher') or 0)
+        take = max(0.0, min(left[p['id']], need))
+        left[p['id']] -= take
+        out[it['id']] = (p['id'], take)
+    return out
+
+
+def adjust_row(packs, r, e, voucher=0.0, tesla=None, cover=None):
     """Pentru o incarcare (r = randul ei dupa furnizor si cost_eff, e = datele salvate in aplicatie, voucher = cat din pret acopera voucherele): dict cu costul real si detaliile, sau None cand nu se aplica."""
-    p = pick(packs, r.get('provider'), r.get('start_date') or '')
+    if cover is None:
+        p = pick(packs, r.get('provider'), r.get('start_date') or '')
+    else:                                                                    # din consumul cronologic: pachetul din care s-a luat, sau niciunul (terminat)
+        p = next((q for q in packs if q['id'] == cover[0]), None)
     if not p and not voucher:
         return None
     p = p or dict(CASH, provider=r.get('provider'))
@@ -171,13 +223,13 @@ def adjust_row(packs, r, e, voucher=0.0, tesla=None):
         return None
     km = range_km(r)
     kwh = r.get('charge_energy_used') or r.get('charge_energy_added')
-    res = adjust(p, base, km, voucher, kwh, tesla)
+    res = adjust(p, base, km, voucher, kwh, tesla, None if cover is None or not p.get('id') else cover[1])
     if res is None:
         return None
     cost, via = res
     return dict(pack=p['id'], kind=p['kind'], rate=round(rate(p), 4), list=round(via, 2) if p['kind'] == 'money' else None, base=round(base, 2) if base is not None else None,
                 fee=p.get('fee') or 0, fee_in_credit=bool(p.get('fee_in_credit', 1)), voucher=round(voucher, 2), km=round(via, 1) if p['kind'] == 'km' else (round(km, 1) if km else None), kwh=round(float(kwh), 2) if kwh else None, km_kwh=p.get('km_kwh'),
-                tesla=dict(sid=tesla['sid'], start=tesla['start'], site=tesla['site'], kwh=tesla['kwh'], km=round(tesla['credit_km'] * tesla['share'], 1)) if p['kind'] == 'km' and p.get('source') == 'tesla' and tesla else None, cost=cost)
+                tesla=dict(sid=tesla['sid'], start=tesla['start'], site=tesla['site'], kwh=tesla['kwh'], km=round(tesla['credit_km'] * tesla['share'], 1)) if p['kind'] == 'km' and by_tesla(p, tesla) else None, cost=cost)
 
 
 def calibrate(kwh_total, amount, left):
@@ -236,29 +288,33 @@ def init(ctx):
         return cache['rows']
 
     tl = threading.local()
-    led = {'t': 0, 'v': ({}, {})}
+    led = {'t': 0, 'v': ({}, {}), 'cover': {}}
 
     def ledger():
-        """Cat din fiecare incarcare acopera voucherele (calculat pe toate incarcarile, o data la 30 s; fara vouchere nu se calculeaza nimic)."""
+        """Cat din fiecare incarcare acopera voucherele si din ce pachet se ia restul (toate incarcarile, o data la 30 s; fara pachete nu se calculeaza nimic)."""
         if time.time() - led['t'] < 30:
             return led['v']
         packs = rows()
-        if not any(p['kind'] == 'voucher' for p in packs):
-            led['t'], led['v'] = time.time(), ({}, {})
+        if not packs:
+            led['t'], led['v'], led['cover'] = time.time(), ({}, {}), {}
             return led['v']
         items = []
         tl.busy = True                                                      # in timpul calculului baza (cost_eff) e cea dinainte de credit
         try:
             meta = ctx.meta_load()
             for r in Credits.source():
-                ok, base = basis(r, meta.get(str(r['id'])) or {})
-                if ok and base is not None:
-                    items.append(dict(id=r['id'], provider=r.get('provider'), start=r.get('start_date') or '', base=base))
+                e = meta.get(str(r['id'])) or {}
+                ok, base = basis(r, e)
+                items.append(dict(id=r['id'], provider=r.get('provider'), start=r.get('start_date') or '', base=base if ok else None, fixed=e.get('voucher'), km=range_km(r),
+                                  kwh=r.get('charge_energy_used') or r.get('charge_energy_added'), tesla=ctx.TESLA.match_row(r) if getattr(ctx, 'TESLA', None) else None))
         except Exception as e:  # noqa
             ctx.log('credit vouchere:', str(e)[:100], flush=True)
         finally:
             tl.busy = False
-        led['t'], led['v'] = time.time(), allocate(packs, items)
+        per, per_v = allocate(packs, items)
+        for it in items:
+            it['voucher'] = per.get(it['id'], 0.0)
+        led['t'], led['v'], led['cover'] = time.time(), (per, per_v), drain(packs, items)
         return led['v']
 
     class Credits:
@@ -274,7 +330,12 @@ def init(ctx):
             if getattr(tl, 'busy', False):
                 return None
             tesla = ctx.TESLA.match_row(r) if getattr(ctx, 'TESLA', None) else None
-            return adjust_row(rows(), r, e, ledger()[0].get(r['id'], 0.0), tesla)
+            voucher = float(e['voucher']) if e.get('voucher') is not None else ledger()[0].get(r['id'], 0.0)
+            return adjust_row(rows(), r, e, voucher, tesla, led['cover'].get(r['id']))
+
+        def tesla_match(self, r):
+            """Sesiunea Supercharger din istoricul Tesla pentru o incarcare, sau None."""
+            return ctx.TESLA.match_row(r) if getattr(ctx, 'TESLA', None) else None
 
         def tesla_cost(self, r):
             """Costul real platit la Tesla pentru o incarcare Supercharger neacoperita de credit (din istoricul Tesla), sau None."""
@@ -283,8 +344,17 @@ def init(ctx):
         def ledger(self):
             return ledger()
 
+        def reset(self):
+            led['t'] = 0
+
         def info(self, r):
-            return info_row(rows(), r)
+            packs = rows()
+            if not getattr(tl, 'busy', False):
+                ledger()
+                cover = led['cover'].get(r['id'])
+                if cover is not None:
+                    packs = [p for p in packs if p['id'] == cover[0]]
+            return info_row(packs, r)
 
     ctx.CREDITS = Credits()
 

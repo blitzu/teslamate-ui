@@ -3,6 +3,19 @@
 All notable changes are listed here, newest first. Versions follow [Semantic Versioning](https://semver.org): *major* = breaking change, *minor* = new features, *patch* = fixes.
 Each version below becomes the text of its GitHub release and is shown in the app (Settings → Version & updates).
 
+## 2.1.1 - 2026-12-16
+
+### Changes
+- **Voucher per charge.** On a charge you can type how much a voucher covered; the app then uses exactly that instead of spreading vouchers by date.
+- **Public charges now get a cost by themselves.** When a charge has no cost but its station is known, the app uses kWh × the station tariff (the one you last picked at that station, otherwise the one matching the charger), marked "estimated". Your prepaid credit and vouchers for that network are then applied. A cost you type always wins.
+
+### Fixes
+- Samsung Internet (and other forced dark modes) no longer darkens the car page a second time: the app now declares that it is already dark, so chips, cards and the battery bar keep their backgrounds.
+- A prepaid pack that is used up no longer discounts later charges; the part it cannot cover is billed at list price.
+- A Supercharger session paid partly with credit now shows the amount Tesla actually charged.
+- Supercharger amounts taken from the Tesla history now include VAT (what you actually paid).
+- A charge found in your Tesla Supercharger history is always treated as Supercharger, even if a nearby station of another network was matched.
+
 ## 2.1.0 - 2026-12-08
 
 ### New features

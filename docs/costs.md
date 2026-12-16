@@ -8,7 +8,16 @@ Open a charge (Charges → tap a session) → **Cost & provider**. The cost you 
 (and the "real cost" estimate based on grid import) in the list, in the totals and in Stats. Leave the field empty to go
 back to the automatic cost. Editing needs the app **PIN** and the **admin** role.
 
+**Of which voucher** – if a voucher paid part of this charge, type the full price from the receipt under *Total cost* and the voucher part here (0 = no voucher). The app then uses exactly that amount instead of
+spreading your vouchers by date. Leave it empty to keep the automatic split.
+
 Stored in `/data/charge_meta.json`: `{"<charging_process id>": {"cost": 12.5, "provider": "Ionity"}}`.
+
+## Public charges without a cost
+
+When a charge has no cost (not typed, not from Tesla, Home Assistant, a saved place or TeslaMate) but its station is known, the app uses **kWh × the station tariff**: the one you last picked at that station,
+otherwise the one that matches the charger (AC/DC). The number is marked *estimated*, and your prepaid credit and vouchers for that network are applied to it. It is today's list price, so type the real amount
+when it differs: a cost you type always wins. Sessions found in your Tesla Supercharger history are never estimated from a station.
 
 ## Providers and the filter
 
@@ -50,9 +59,9 @@ If you bought credit from a charging network below its list price, record it and
 * **Money credit** – "I paid 1000, I received 2000" (the app's currency). A charge at that provider costs its list price × paid ÷ credit, here 50 % of the price shown.
 * **Kilometres of range** – "I paid 100 for 1000 km" (Tesla Supercharging packs). A charge costs the credit kilometres it used × paid ÷ km, here 0.10 per km. The provider counts these by the **energy taken from the charger** (on a Model 3 about 5 km per kWh), not by the rated range, so the app lets you match it: type what the provider's app says is left ("Left now") and it works out the credit km per kWh from your charges (shown next to the pack, editable) and uses it for every charge of that provider, future ones included. Without it the pack estimates from the rated range TeslaMate records. Charges with a cost you typed keep that cost but still use up kilometres of the pack.
 * **Connection fee** – a pack can have a fee per session. It is added to every charge of the provider and is either paid from the credit (added to the list price before the discount; the default) or separately in cash. With kilometre packs it is always separate. If you only have a fee and no discount, type the same amount for "paid" and "credit".
-* **Voucher** – free money from the provider (e.g. a 10 voucher): add a pack of type *Voucher* with the day you received it. It is taken off the charges first, from that day on, oldest charge first, and it also covers the connection fee when that is paid from the credit. Until it is used up the charges cost 0 (or less), then they go back to the credit you bought. The page shows what is left of it.
+* **Voucher** – free money from the provider (e.g. a 10 voucher): add a pack of type *Voucher* with the day you received it. It is taken off the charges first, from that day on, oldest charge first, and it also covers the connection fee when that is paid from the credit. Until it is used up the charges cost 0 (or less), then they go back to the credit you bought. The page shows what is left of it. A voucher amount typed on a charge (see *Of which voucher* above) is reserved first.
 * **Tesla Supercharger history** (needs the connected Tesla account, read-only): the app reads `GET /api/1/dx/charging/history` (scope `vehicle_charging_cmds`, already requested) once a day and with the **Sync with Tesla** button on the page. For every session Tesla gives the credit kilometres it took, the energy the charger measured, the price per kWh and what you paid. Only those figures are stored in the app's database (no VIN, no token) and each session is matched to your TeslaMate charges by time. A km pack set to *exact, from the Tesla history* then shows the kilometres used and left exactly as the Tesla app does, and each charge gets its real credit kilometres. A Supercharger session **paid with money** gets the amount you paid Tesla as its cost; a cost you typed still wins, and credit-covered sessions are priced by the pack. Tesla does not send the expiry date of the credit: set it on the pack.
-* A pack applies to every charge of its **provider** (the one shown on the charge); optionally *from a date* on. With several packs the latest one valid on the charge date is used.
+* A pack applies to every charge of its **provider** (the one shown on the charge); optionally *from a date* on. With several packs the latest one valid on the charge date is used. **A pack that is used up no longer discounts anything**: the part of a charge it cannot cover is billed at list price.
 * **What it changes:** the cost of a charge that has no cost typed by you, and the cost that came from the tariff of a station you chose (that is a list price). A **cost you typed stays exactly as you typed it**, because it is the real amount.
 * The real cost is used everywhere (lists, totals, statistics, reports, the cost of drives) and is marked "credit" with the list price. Next to the tariffs of the stations you look up, the real price per kWh with your credit is shown.
 * The page shows, for each pack, how much of it the charges have used, what is left (or by how much it was exceeded) and how much you saved against the list price.
@@ -64,7 +73,7 @@ Every drive (in the list and on the drive page) shows what it cost, the equivale
 
 * **Oldest energy first (FIFO).** The battery is a queue of layers: every charge adds its kWh at that charge's price (its cost ÷ kWh added) and a drive uses kWh starting from the oldest layer. The cost of a drive is the sum of the prices of the kWh it used, so the money of a charge ends up on the drives that used its energy and, once that energy is gone, later drives do not carry it. Before each charge the battery is brought to the energy given by the state of charge at the start (what the car lost while parked is taken from the oldest layer).
 * **Energy from before your first charge in TeslaMate came from the factory and is free.**
-* The charge costs are the same ones used everywhere else (manual > real grid cost > saved place > TeslaMate, then your prepaid credit is applied).
+* The charge costs are the same ones used everywhere else (manual > Tesla > real grid cost > saved place > TeslaMate > station tariff, estimated; then your prepaid credit is applied).
 * **Petrol equivalent (l/100 km)** = the electric cost per 100 km ÷ the price of a litre that day. It only needs the fuel price. **With a petrol car** = km ÷ 100 × the consumption you set × the fuel price of the day, and *Saved* is the difference. Both use the same settings as the Stats comparison below.
 * **A `~` in front of the number** means part of the energy comes from charges that have no price: they are counted at the average price of your priced charges, so the drive is an estimate. Enter the cost of those charges and it becomes exact.
 * Drives need a usable energy figure (TeslaMate's range difference × efficiency) and at least one charge with a price; otherwise no cost is shown.

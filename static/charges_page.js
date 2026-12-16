@@ -21,11 +21,12 @@ async function pinPost(path, body) {
 }
 function chCost(c) {
   const cu = esc(CU()), tmc = c.cost != null ? nf(c.cost, 2) : '—';
-  if (c.credit) return `<span title="${X('Cost real după creditul cumpărat · preț de listă: ', 'Real cost after prepaid credit · list price: ')}${c.credit.list != null ? nf(c.credit.list, 2) : '—'}"><b>${nf(c.cost_eff, 2)}</b> ${cu} <small style="color:var(--mut)">(${X('credit', 'credit')}${c.credit.list != null ? ' · ' + X('listă ', 'list ') + nf(c.credit.list, 2) : ''})</small></span>`;
+  if (c.credit) return `<span title="${X('Cost real după creditul cumpărat · preț de listă: ', 'Real cost after prepaid credit · list price: ')}${c.credit.list != null ? nf(c.credit.list, 2) : '—'}"><b>${nf(c.cost_eff, 2)}</b> ${cu} <small style="color:var(--mut)">(${c.cost_est ? X('estimat · ', 'estimated · ') : ''}${c.credit.pack ? X('credit', 'credit') : 'voucher'}${c.credit.list != null ? ' · ' + X('listă ', 'list ') + nf(c.credit.list, 2) : ''})</small></span>`;
   if (c.cost_manual == null && c.cost_tesla != null && !c.credit) return `<span title="${X('Plătit la Tesla (istoricul Supercharger) · TeslaMate: ', 'Paid to Tesla (Supercharger history) · TeslaMate: ')}${tmc}"><b>${nf(c.cost_tesla, 2)}</b> ${cu} <small style="color:var(--mut)">(Tesla)</small></span>`;
   if (c.cost_manual != null) return `<span title="${X('Cost introdus manual · TeslaMate: ', 'Manually entered cost · TeslaMate: ')}${tmc}"><b>${nf(c.cost_manual, 2)}</b> ${cu} <small style="color:var(--mut)">(${X('manual', 'manual')})</small></span>`;
   if (c.cost_manual == null && c.cost_real == null && c.cost_place != null) return `<span title="${X('Preț salvat pentru ', 'Saved price for ')}${esc(c.place_name)}: ${nf(c.place_price, 3)} ${cu}/kWh · TeslaMate: ${tmc}"><b>${nf(c.cost_place, 2)}</b> ${cu} <small style="color:var(--mut)">(${nf(c.place_price, 2)}/kWh)</small></span>`;
   if (c.cost_real != null) return `<span title="${X('Cost real estimat (doar energia din rețea) · TeslaMate: ', 'Estimated real cost (grid energy only) · TeslaMate: ')}${tmc}"><b>${nf(c.cost_real, 2)}</b> ${cu} <small style="color:var(--mut)">(TM ${tmc})</small></span>`;
+  if (c.cost_est) return `<span><b>${nf(c.cost_eff, 2)}</b> ${cu} <small style="color:var(--mut)">(${X('estimat', 'estimated')} · ${nf(c.station_price, 2)}/kWh)</small></span>`;
   return c.cost != null ? `<span><b>${nf(c.cost, 2)}</b> ${cu}</span>` : '';
 }
 async function fetchAll(kind, qs = '') {
@@ -83,12 +84,15 @@ async function afterChargeEdit() {
   const box = $('#chedit'), c = window.__chrow; if (!box || !c) return;
   if (!chRows.length) { try { chRows = await fetchCharges(); } catch (x) { /* ignore */ } }
   const cu = esc(CU()), provs = [...new Set([...(c.providers || []), ...chRows.map((r) => r.provider), c.provider_set ? c.provider : ''].filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  const eff = c.cost_real ?? c.cost;
+  const eff = c.cost_eff ?? c.cost_real ?? c.cost;
   setHtml(box, `<h2>${X('Cost și furnizor', 'Cost & provider')}</h2><div class="card">
     <div class="addf"><label>${X('Cost total', 'Total cost')} (${cu})<input id="ce_cost" type="number" inputmode="decimal" step="0.01" min="0" value="${c.cost_manual ?? ''}" placeholder="${eff != null ? nf(eff, 2) : ''}"></label>
+      <label>${X('Din care voucher', 'Of which voucher')} (${cu})<input id="ce_vou" type="number" inputmode="decimal" step="0.01" min="0" value="${c.voucher_manual ?? ''}" placeholder="${X('automat', 'automatic')}" aria-describedby="ce_vouh"></label>
+      <p id="ce_vouh" class="note" style="margin:0;grid-column:1/-1">${X('Cu voucher: la „Cost total” scrie prețul întreg de pe bon, iar aici cât a acoperit voucherul (0 = fără voucher).', 'With a voucher: put the full price from the receipt under “Total cost” and here what the voucher covered (0 = no voucher).')}</p>
       <label>${X('Furnizor', 'Provider')}<select id="ce_prov"><option value="">${X('Automat', 'Automatic')}${c.provider && !c.provider_set ? ' (' + esc(c.provider) + ')' : ''}</option>${provs.map((p) => `<option value="${esc(p)}" ${c.provider_set && p === c.provider ? 'selected' : ''}>${esc(p)}</option>`).join('')}<option value="__new__">➕ ${X('Furnizor nou…', 'New provider…')}</option></select></label>
       <label id="ce_newl" style="display:none;grid-column:1/-1">${X('Nume furnizor nou', 'New provider name')}<input id="ce_provnew" maxlength="40" placeholder="ex. Ionity" autocomplete="off"></label></div>
-    <div class="links"><button type="button" id="ce_save">${X('Salvează', 'Save')}</button>${c.lat != null && c.lon != null ? `<button type="button" id="ce_find">🔎 ${X('Caută stația', 'Find the station')}</button>` : ''}${c.cost_manual != null || c.provider_set ? `<button type="button" id="ce_clear">${X('Șterge modificările', 'Clear changes')}</button>` : ''}</div>
+    <div class="links"><button type="button" id="ce_save">${X('Salvează', 'Save')}</button>${c.lat != null && c.lon != null ? `<button type="button" id="ce_find">🔎 ${X('Caută stația', 'Find the station')}</button>` : ''}${c.cost_manual != null || c.voucher_manual != null || c.provider_set ? `<button type="button" id="ce_clear">${X('Șterge modificările', 'Clear changes')}</button>` : ''}</div>
+    ${c.cost_est ? `<p class="note" style="margin:10px 0 0">${X('Cost estimat din tariful stației', 'Cost estimated from the station tariff')}: ${nf(c.station_price, 2)} ${cu}/kWh = <b>${nf(c.cost_station, 2)} ${cu}</b> ${X('preț de listă (tariful de azi). Alege alt tarif sau scrie suma reală dacă diferă.', 'list price (today’s tariff). Pick another tariff or type the real amount if it differs.')}</p>` : ''}
     ${typeof crNote === 'function' && crNote(c) ? `<p class="note" style="margin:10px 0 0">💳 ${crNote(c)}</p>` : ''}
     <div id="ce_sv"></div>
     <div id="ce_st"></div>
@@ -157,9 +161,9 @@ async function afterChargeEdit() {
     ev.preventDefault();
     const nw = ps.value === '__new__', prov = nw ? $('#ce_provnew').value.trim() : ps.value;
     if (nw && !prov) { say(X('Scrie numele noului furnizor.', 'Type the name of the new provider.'), 'bad'); return; }
-    send({ cost: $('#ce_cost').value, provider: prov });
+    send({ cost: $('#ce_cost').value, voucher: $('#ce_vou').value, provider: prov });
   };
-  const cl = $('#ce_clear'); if (cl) cl.onclick = (ev) => { ev.preventDefault(); send({ cost: '', provider: '' }); };
+  const cl = $('#ce_clear'); if (cl) cl.onclick = (ev) => { ev.preventDefault(); send({ cost: '', voucher: '', provider: '' }); };
 }
 function costStats(ch, d) {
   const cu = CU(), eff = ch.cost_eff ?? ch.cost ?? 0, tmc = ch.cost || 0;

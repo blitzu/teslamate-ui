@@ -123,6 +123,15 @@ def meta_update(cid, body):
                 if not (0 <= v < 100000):
                     raise ValueError('cost invalid')
                 e['cost'] = round(v, 2)
+        if 'voucher' in body:                                                # cat a acoperit voucherul la incarcarea asta (0 = fara voucher); gol = repartizare automata
+            v = body['voucher']
+            if v is None or str(v).strip() == '':
+                e.pop('voucher', None)
+            else:
+                v = float(str(v).replace(',', '.'))
+                if not (0 <= v < 100000):
+                    raise ValueError('voucher invalid')
+                e['voucher'] = round(v, 2)
         if 'provider' in body:
             p = re.sub(r'[<>"]', '', str(body['provider'] or '')).strip()[:40]
             if p:
@@ -153,6 +162,9 @@ def invalidate_cost_caches():
     dc = ctx.DRIVECOST
     if dc is not None and hasattr(dc, 'cache'):
         dc.cache.clear()
+    cr = ctx.CREDITS
+    if cr is not None and hasattr(cr, 'reset'):
+        cr.reset()
 
 
 def provider_list(car, demo=False):
@@ -167,15 +179,68 @@ def provider_list(car, demo=False):
     return out
 
 
+def _price(t):
+    try:
+        return float(t.get('price') or 0)
+    except (TypeError, ValueError, AttributeError):
+        return 0.0
+
+
+def _fits(t, dc):
+    """Tariful merge la incarcarea asta: fara tip / scris de tine, sau acelasi tip (AC/DC), si are un pret."""
+    return str(t.get('kind') or '') in ('', 'manual', 'dc' if dc else 'ac') and _price(t) > 0
+
+
+def _station_key(st):
+    return (str(st.get('name') or '').strip().casefold(), str(st.get('provider') or '').strip().casefold())
+
+
+def _selected(st):
+    tar, sel = st.get('tariffs') or [], int(st.get('sel', -1) if st.get('sel') is not None else -1)
+    return tar[sel] if 0 <= sel < len(tar) else None
+
+
+def chosen_tariffs(meta):
+    """Tarifele alese de tine, pe statie: {(nume, furnizor): [(id_incarcare, tarif)]}."""
+    out = {}
+    for cid, e in meta.items():
+        st = e.get('station') or {}
+        t = None if st.get('auto') else _selected(st)
+        if t and str(cid).isdigit():
+            out.setdefault(_station_key(st), []).append((int(cid), t))
+    return out
+
+
+def station_tariff(cid, st, chosen, dc):
+    """Tariful cu care se estimeaza o incarcare fara cost: ultimul ales de tine la statia asta, altfel cel potrivit de sursa, altfel singurul pret posibil."""
+    mine = [p for p in chosen.get(_station_key(st), []) if _fits(p[1], dc)]
+    mine = [p for p in mine if p[1].get('kind') in ('ac', 'dc')] or mine           # pretul de lista al statiei bate un pret scris de tine (poate fi deja redus)
+    if mine:
+        return max([p for p in mine if p[0] <= cid] or mine, key=lambda p: p[0])[1]
+    t = _selected(st)
+    if t and _fits(t, dc):
+        return t
+    same = [t for t in st.get('tariffs') or [] if _fits(t, dc)]
+    return same[0] if len({_price(t) for t in same}) == 1 else None
+
+
 def decorate(rows):
-    """Adauga furnizorul (manual sau dedus din locatie) si costul efectiv: manual > real (energie din retea) > TeslaMate."""
+    """Adauga furnizorul (manual sau dedus din locatie) si costul efectiv: manual > Tesla > real (energie din retea) > loc salvat > TeslaMate > tariful statiei (estimat);
+    peste pretul de lista se aplica apoi creditul / voucherele furnizorului."""
     m = ctx.meta_load()
+    chosen = chosen_tariffs(m)
     for r in rows:
         e = m.get(str(r['id'])) or {}
         r['cost_manual'] = e.get('cost')
+        r['voucher_manual'] = e.get('voucher')
         r['station'] = e.get('station')
         r['provider_set'] = bool(e.get('provider'))
-        r['provider'] = e.get('provider') or (e.get('station') or {}).get('provider') or ctx.provider_auto(r.get('name'))      # manual > statia asociata > dedus din numele locului
+        ts = ctx.CREDITS.tesla_match(r) if ctx.CREDITS else None                        # sesiunea exista in istoricul Tesla: e Supercharger, orice statie ar fi ghicit sursa dupa coordonate
+        if ts and r['station'] and r['station'].get('auto') and str(r['station'].get('provider') or '').casefold() != 'tesla':
+            r['station'] = None
+        r['provider'] = e.get('provider') or (r['station'] or {}).get('provider') or ctx.provider_auto(r.get('name'))      # manual > statia asociata > dedus din numele locului
+        if ts and not e.get('provider') and 'tesla' not in r['provider'].casefold():
+            r['provider'] = 'Tesla'
         r['cost_place'] = r['place_name'] = r['place_price'] = None
         if ctx.PLACES and r.get('lat') is not None and r.get('lon') is not None:         # loc salvat cu pret pe kWh: kWh x pret (acelasi kWh ca la TeslaMate: consumati din retea, altfel adaugati)
             pl = ctx.PLACES.match(r['lat'], r['lon'])
@@ -184,6 +249,15 @@ def decorate(rows):
                 r['cost_place'], r['place_name'], r['place_price'] = round(float(kwh) * pl['price'], 2), pl['name'], pl['price']
         r['cost_tesla'] = ctx.CREDITS.tesla_cost(r) if ctx.CREDITS and e.get('cost') is None else None          # platit la Tesla (istoricul Supercharger), cand sesiunea nu a fost din credit
         r['cost_eff'] = e['cost'] if e.get('cost') is not None else (r['cost_tesla'] if r['cost_tesla'] is not None else (r['cost_real'] if r.get('cost_real') is not None else (r['cost_place'] if r['cost_place'] is not None else r.get('cost'))))
+        r['cost_est'], r['cost_station'], r['station_price'] = False, None, None
+        if r['cost_eff'] is None and ts and ts['paid'] and ts['due'] == 0:          # Tesla nu a cerut bani (credit): nu se inventeaza un cost de la statie
+            r['cost_eff'] = 0.0
+        if r['cost_eff'] is None and r.get('station') and not ts:                                    # statie publica fara cost: kWh x tariful statiei (pret de lista, marcat "estimat")
+            kwh = r.get('charge_energy_used') or r.get('charge_energy_added')
+            t = station_tariff(int(r['id']), r['station'], chosen, r.get('dc'))
+            if t and kwh:
+                r['cost_est'], r['station_price'] = True, _price(t)
+                r['cost_station'] = r['cost_eff'] = round(float(kwh) * _price(t), 2)
         r['credit'] = ctx.CREDITS.adjust(r, e) if ctx.CREDITS else None          # credit cumparat la furnizor (bani sau km): costul real in loc de pretul de lista
         if r['credit']:
             r['cost_list'], r['cost_eff'] = r['credit']['list'], r['credit']['cost']

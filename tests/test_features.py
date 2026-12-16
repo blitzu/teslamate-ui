@@ -2304,8 +2304,8 @@ class TeslaCreditTests(Isolated):
         self.assertEqual((pk['usage']['used'], pk['usage']['tesla'], pk['source']), (185.0, True, 'tesla'))      # folosit exact dupa Tesla
 
     def test_a_supercharger_paid_in_money_gets_the_real_cost_from_tesla(self):
-        self.put(credit_km=0.0, net_due=64.5, total_due=64.5)
-        self.assertEqual(S.decorate([self.row()])[0]['cost_eff'], round(64.5 * 37.35 / 37.365, 2))
+        self.put(credit_km=0.0, net_due=53.31, total_due=64.5)                                    # platesti suma cu TVA, nu cea neta
+        self.assertEqual(S.decorate([self.row()])[0]['cost_eff'], 64.5)                          # suma de pe factura, nu micsorata dupa kWh din TeslaMate
         S.meta_update(987700, dict(cost='70'))                                                       # suma scrisa de tine bate Tesla
         try:
             self.assertEqual(S.decorate([self.row()])[0]['cost_eff'], 70.0)

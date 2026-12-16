@@ -1,6 +1,6 @@
 """Istoricul Supercharger din Tesla (Fleet API, doar citire: GET /api/1/dx/charging/history, cu scopul vehicle_charging_cmds pe care aplicatia il are deja).
 Pentru fiecare sesiune Tesla da kilometrii de credit consumati EXACT (`credit.distance`), energia masurata de incarcator (taxa CHARGING, `usageBase`), tariful pe kWh si ce s-a platit
-(`netDue`). Aplicatia le tine in baza proprie (fara VIN, fara token), le potriveste cu incarcarile din TeslaMate dupa ora si:
+(`totalDue`, cu TVA; `netDue` e fara TVA). Aplicatia le tine in baza proprie (fara VIN, fara token), le potriveste cu incarcarile din TeslaMate dupa ora si:
   - un pachet in km marcat "dupa Tesla" arata folosit/ramas exact si scade din fiecare incarcare kilometrii ei reali (fara factor de calibrare);
   - o incarcare Supercharger platita (nu din credit) primeste costul real platit la Tesla, in locul estimarii.
 Sincronizarea ruleaza la cerere (buton) si o data pe zi, doar cu contul Tesla conectat; nu se scrie nimic la Tesla."""
@@ -101,9 +101,9 @@ def init(ctx):
             s, share = match(rows(), st, kwh)
             if not s:
                 return None
-            net = self.money(s['net_due'], s['cur'])
+            due = self.money(s['total_due'], s['cur'])                  # totalDue = ce platesti (cu TVA); netDue e fara TVA
             return dict(sid=s['sid'], start=s['start'], site=s['site'], kwh=s['kwh'], rate=s['rate'], cur=s['cur'], credit_km=s['credit_km'], share=share, paid=bool(s['paid']),
-                        net_due=None if net is None else round(net * share, 2))
+                        due=None if due is None else round(due * (1.0 if share >= 0.97 else share), 2))       # suma de pe factura; se imparte doar cand TeslaMate a rupt sesiunea in bucati
 
         def money(self, v, cur):
             """Suma din moneda Tesla in moneda aplicatiei (None fara curs)."""
@@ -115,11 +115,12 @@ def init(ctx):
             return v * r if r else None
 
         def cost(self, r):
-            """Costul real platit la Tesla pentru o incarcare Supercharger NEacoperita de credit (credit 0): netDue x partea ei. None cand nu se aplica."""
+            """Cat s-a platit la Tesla pentru o incarcare Supercharger (totalDue x partea ei): fara credit, sau cu credit care s-a terminat pe parcurs. None cand nu se aplica
+            (inclusiv cand creditul a acoperit tot: atunci costul vine din pachet)."""
             m = self.match_row(r)
-            if not m or m['credit_km'] > 0 or not m['paid'] or m['net_due'] is None:
+            if not m or not m['paid'] or m['due'] is None or (m['credit_km'] > 0 and m['due'] <= 0):
                 return None
-            return m['net_due']
+            return m['due']
 
         def usage(self, pack):
             """Din sesiunile Tesla din perioada pachetului: kilometri de credit folositi exact, cate sesiuni, kWh. None daca nu exista nicio sesiune cu credit."""
