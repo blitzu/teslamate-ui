@@ -834,6 +834,7 @@ class BleStateTests(Isolated):
         self.ha = {'cover.tesla_ble_frunk': dict(state='closed', last_changed='t0'), 'cover.tesla_ble_trunk': dict(state='closed', last_changed='t0'),
                    'lock.tesla_ble_doors': dict(state='locked', last_changed='t0'), 'binary_sensor.tesla_ble_door_driver_front': dict(state='off', last_changed='t0')}
         S.ha_state = lambda eid: self.ha.get(eid)
+        S.ha_req = lambda method, path, data=None, timeout=12: ((200, self.ha[path.rsplit('/', 1)[1]]) if path.rsplit('/', 1)[1] in self.ha else (404, {}))
         self.applied = []
         S.live_apply = lambda car, key, val: (self.applied.append((key, val)), S.LIVE[car].__setitem__(key, val))
 
@@ -868,6 +869,18 @@ class BleStateTests(Isolated):
         del self.ha['binary_sensor.tesla_ble_door_driver_front']                                                         # firmware fara senzorul de usi: nu blocam functia
         self.ha['cover.tesla_ble_frunk'] = dict(state='open', last_changed='t11')
         self.assertEqual(S.ble_state_sync(), 1)
+
+    def test_a_failed_read_of_the_door_sensor_does_not_let_the_default_open_covers_through(self):
+        self.ha['cover.tesla_ble_frunk'] = dict(state='open', last_changed='t9')
+        self.ha['cover.tesla_ble_trunk'] = dict(state='open', last_changed='t9')
+
+        def down(*a, **k):
+            raise OSError('timeout')
+
+        for req in (down, lambda *a, **k: (500, {}), lambda *a, **k: (200, {})):
+            S.ha_req = req
+            self.assertEqual(S.ble_state_sync(), 0)
+        self.assertEqual(self.applied, [])
 
     def test_nothing_without_ble_or_without_a_known_car(self):
         S.HA['ble'] = False

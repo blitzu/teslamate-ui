@@ -3,6 +3,11 @@
 All notable changes are listed here, newest first. Versions follow [Semantic Versioning](https://semver.org): *major* = breaking change, *minor* = new features, *patch* = fixes.
 Each version below becomes the text of its GitHub release and is shown in the app (Settings → Version & updates).
 
+## 2.1.2 - 2026-12-30
+
+### Fixes
+- No more false "trunk/frunk open" alert after the BLE board restarts: if Home Assistant cannot be asked for the door sensor, the app now ignores the trunk and frunk until it gets a clear answer.
+
 ## 2.1.1 - 2026-12-16
 
 ### Changes

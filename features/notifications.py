@@ -482,8 +482,11 @@ def ble_state_sync(car=1):
     """O trecere: citeste din HA starea frunk/portbagaj/incuietori BLE si o aplica daca a aparut o schimbare (sau la prima citire, daca difera de ce stim)."""
     if not (ctx.ha_ok() and ctx.HA['ble']) or not ctx.LIVE.get(car):
         return 0
-    door = ctx.ha_state('binary_sensor.%s_door_driver_front' % ctx.HA['prefix'])
-    if door and door.get('state') in ('unknown', 'unavailable'):
+    try:
+        code, door = ctx.ha_req('GET', '/api/states/binary_sensor.%s_door_driver_front' % ctx.HA['prefix'], timeout=6)
+    except Exception:  # noqa
+        return 0                                                      # nu stim daca placa a citit masina: nu credem nimic in trecerea asta
+    if code != 404 and not (code == 200 and door.get('state') in ('on', 'off')):     # 404 = firmware fara senzorul de usi, nu blocam functia
         return 0                                                      # placa tocmai a pornit (firmware nou / restart) si nu a citit inca masina: cover-urile arata implicit "open", nu e starea reala
     n = 0
     for tpl, key, vals in BLE_CLOSURES:
@@ -532,8 +535,8 @@ EXPORTS = ['APPURL', 'AWAY_KINDS', 'BLE_CLOSURES', 'BLE_SEEN', 'COST_ASKED', 'DO
 NEEDS = ('ALERTS', 'APPURL', 'BLE_SEEN', 'COST_ASKED', 'CTX', 'DATA_DIR', 'DOOR_LOCK_GRACE', 'EVENTS', 'HA', 'KIND_ROUTE', 'LA', 'LAST_SENT',
     'LA_CLEAR_GAP', 'LIVE', 'LOW_BATT_CONFIRM_S', 'NDEFAULT', 'NHOOK', 'NLOCK', 'NOTIFY_SINKS', 'OWN', 'RLOCK', 'RLOG', 'STATION_LINK',
     '_charges_rows', '_dtp', '_once', 'app_link', 'at_home', 'ble_state_sync', 'charge_cost_check', 'charge_cost_prompt', 'decorate', 'ha_ok',
-    'ha_state', 'http', 'la_payload', 'la_poke', 'la_sync', 'live_apply', 'notify', 'notify_clear', 'notify_reconcile', 'nset_load', 'rule_exec',
-    'rules_load', 'run_command',)
+    'ha_req', 'ha_state', 'http', 'la_payload', 'la_poke', 'la_sync', 'live_apply', 'notify', 'notify_clear', 'notify_reconcile', 'nset_load',
+    'rule_exec', 'rules_load', 'run_command',)
 PROVIDES = ()
 # --- /dependente ---
 
